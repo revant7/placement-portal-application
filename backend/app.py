@@ -2,7 +2,7 @@ from flask import Flask, request, redirect, url_for, session, Response
 
 app = Flask(__name__)
 
-@app.route("/login", methods=["GET","POST"])
+@app.route("/login", methods=["POST"])
 def login():
     if request.method == "POST":
         username = request.form.get("username")
@@ -21,7 +21,7 @@ def login():
 def admin():
     return "Hello Admin"
 
-@app.route("/register")
+@app.route("/register", methods=["POST"])
 def register():
     return "Register Here!"
 

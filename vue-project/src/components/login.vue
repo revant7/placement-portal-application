@@ -22,14 +22,14 @@
 
 <script setup>
 import { reactive } from 'vue';
-
+const api = 'http://127.0.0.1:5000'
 let form = reactive({
     email:'',
     password:'',
 })
 async function loginUser(){
     console.log(form)
-    let response = await fetch(api, {
+    let response = await fetch(api+'/login', {
         method:'POST',
         headers:{
             "x-api-key":"iitm-placement-portal-project"

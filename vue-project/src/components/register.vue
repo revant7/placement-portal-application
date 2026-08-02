@@ -41,18 +41,42 @@
 
 <script setup>
 import { ref, reactive } from 'vue';
+const api = 'http://127.0.0.1:5000'
 let form = reactive({
-    firstName:"",
-    lastName:"",
-    email:"",
-    phoneNo:"",
-    password:"",
-    role:"",
+    firstName: "",
+    lastName: "",
+    email: "",
+    phoneNo: "",
+    password: "",
+    role: "",
 
 })
-function registerUser() {
+async function registerUser() {
     console.log(form)
+    let response = await fetch(api + '/register', {
+        method: 'POST',
+        headers: {
+            "Content-Type": "application/json",
+            "x-api-key": "iitm-placement-portal-project"
+        },
+        body: JSON.stringify(form)
+    })
+    if (response.ok) {
+        alert("Registration successful!");
+        form = reactive({
+            firstName: "",
+            lastName: "",
+            email: "",
+            phoneNo: "",
+            password: "",
+            role: "",
+
+        })
+    } else {
+        alert("Registration failed. Please try again.");
+    }
 }
+
 console.log(form)
 
 </script>

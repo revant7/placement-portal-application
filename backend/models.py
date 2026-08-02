@@ -1,6 +1,7 @@
-from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime
-from app import db
+from flask_sqlalchemy import SQLAlchemy
+
+db = SQLAlchemy()
 
 class User(db.Model):
     __tablename__ = 'users'
@@ -59,7 +60,6 @@ class PlacementDrive(db.Model):
     status = db.Column(db.String(50), default='Pending')
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
-   
     applications = db.relationship('Application', backref='drive', lazy=True, cascade="all, delete-orphan")
 
 class Application(db.Model):

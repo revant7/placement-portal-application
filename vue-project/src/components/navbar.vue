@@ -10,11 +10,12 @@
     
     <div class="collapse navbar-collapse" id="navbarNav">
       <ul class="navbar-nav ms-auto">
-        <li class="nav-item"><a class="nav-link active" href="#">Home</a></li>
+        <li class="nav-item"><router-link class="nav-link" to="/">Home</router-link></li>
         <li class="nav-item"><a class="nav-link" href="#">Features</a></li>
         <li class="nav-item"><a class="nav-link" href="#">About</a></li>
         <li class="nav-item"><a class="nav-link" href="#">Contact</a></li>
-        <li class="nav-item"><a class="btn btn-primary ms-2" href="#">Login</a></li>
+        <li class="nav-item"><router-link class="btn btn-primary ms-2" to="/login">Login</router-link></li>
+        <li class="nav-item"><router-link class="btn btn-success ms-2" to="/register">Register</router-link></li>
       </ul>
     </div>
   </div>

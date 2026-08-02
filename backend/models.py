@@ -1,7 +1,6 @@
 from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime
-
-db = SQLAlchemy()
+from app import db
 
 class User(db.Model):
     __tablename__ = 'users'
@@ -23,6 +22,7 @@ class CompanyProfile(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, unique=True)
     company_name = db.Column(db.String(150), nullable=False)
     hr_contact = db.Column(db.String(100), nullable=False)
+    description = db.Column(db.String(1024), nullable=True)
     website = db.Column(db.String(200))
     approval_status = db.Column(db.String(50), default='Pending') 
     drives = db.relationship('PlacementDrive', backref='company', lazy=True, cascade="all, delete-orphan")
@@ -32,7 +32,9 @@ class StudentProfile(db.Model):
     
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, unique=True)
-    full_name = db.Column(db.String(150), nullable=False)
+    first_name = db.Column(db.String(26), nullable=False)
+    last_name = db.Column(db.String(26), nullable=True)
+    bio = db.Column(db.String(1024), nullable=True)
     branch = db.Column(db.String(100), nullable=False)
     cgpa = db.Column(db.Float, nullable=False)
     graduation_year = db.Column(db.Integer, nullable=False)
@@ -54,7 +56,7 @@ class PlacementDrive(db.Model):
     
     application_deadline = db.Column(db.DateTime, nullable=False)
     
-    status = db.Column(db.String(50), default='Pending') 
+    status = db.Column(db.String(50), default='Pending')
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
    

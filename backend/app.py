@@ -1,6 +1,15 @@
 from flask import Flask, request, redirect, url_for, session, Response
+from flask_sqlalchemy import SQLAlchemy
 
-app = Flask(__name__)
+db = SQLAlchemy()
+
+def create_app():
+    app = Flask(__name__)
+    app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///site.db'
+    db.init_app(app)
+    return app
+
+app = create_app()
 
 @app.route("/login", methods=["POST"])
 def login():
@@ -21,9 +30,13 @@ def login():
 def admin():
     return "Hello Admin"
 
+
+
 @app.route("/register", methods=["POST"])
 def register():
     return "Register Here!"
+
+    
 
 @app.route("/submit", methods=["GET", "POST"])
 def submit():

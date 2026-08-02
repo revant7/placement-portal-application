@@ -4,22 +4,14 @@
             <h3 class="text-center mb-3">Login</h3>
             <form>
                 <div class="mb-3">
-                    <label class="form-label">Username</label>
-                    <input type="text" class="form-control" placeholder="Enter username">
+                    <label class="form-label">Email</label>
+                    <input type="email" class="form-control" placeholder="Enter Email" v-model="form.email">
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Password</label>
-                    <input type="password" class="form-control" placeholder="Enter password">
+                    <input type="password" class="form-control" placeholder="Enter Password" v-model="form.password">
                 </div>
-                <div class="mb-3">
-                    <select class="form-select">
-                        <option selected>Select Role</option>
-                        <option value="admin">Admin</option>
-                        <option value="company">Company</option>
-                        <option value="student">Student</option>
-                    </select>
-                </div>
-                <button class="btn btn-primary w-100">Login</button>
+                <button class="btn btn-primary w-100" v-on:click.prevent="loginUser">Login</button>
             </form>
             <div class="text-center mt-3">
                 <small>Don't have an account? <a href="register.html">Register</a></small>
@@ -27,3 +19,22 @@
         </div>
     </div>
 </template>
+
+<script setup>
+import { reactive } from 'vue';
+
+let form = reactive({
+    email:'',
+    password:'',
+})
+async function loginUser(){
+    console.log(form)
+    let response = await fetch(api, {
+        method:'POST',
+        headers:{
+            "x-api-key":"iitm-placement-portal-project"
+        },
+        body: JSON.stringify(form)
+    })
+}
+</script>

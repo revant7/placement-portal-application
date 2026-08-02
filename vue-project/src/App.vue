@@ -1,5 +1,7 @@
 <template>
 <Navbar></Navbar>
-<Home></Home>
+<main>
+    <router-view></router-view>
+</main>
 <Footer></Footer>
 </template>

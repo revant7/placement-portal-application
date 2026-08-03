@@ -11,7 +11,7 @@
                     <label class="form-label">Password</label>
                     <input type="password" class="form-control" placeholder="Enter Password" v-model="form.password">
                 </div>
-                <button class="btn btn-primary w-100" v-on:click.prevent="loginUser">Login</button>
+                <button class="btn btn-primary w-100" type="button" v-on:click="loginUser">Login</button>
             </form>
             <div class="text-center mt-3">
                 <small>Don't have an account? <a href="register.html">Register</a></small>
@@ -32,9 +32,11 @@ async function loginUser(){
     let response = await fetch(api+'/login', {
         method:'POST',
         headers:{
+            "content-type":"application/json",
             "x-api-key":"iitm-placement-portal-project"
         },
         body: JSON.stringify(form)
     })
+    console.log(await response.json())
 }
 </script>

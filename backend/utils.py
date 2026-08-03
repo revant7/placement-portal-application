@@ -1,2 +1,2 @@
 def verify_api(request):
-    pass
+    return True

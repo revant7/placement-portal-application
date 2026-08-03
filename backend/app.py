@@ -2,6 +2,7 @@ from flask import Flask, request, redirect, url_for, session, Response, jsonify
 from flask_cors import CORS
 from models import db, User, StudentProfile, CompanyProfile, PlacementDrive, Application
 from utils import verify_api
+import json
 
 
 def create_app():
@@ -40,13 +41,12 @@ def login():
         if not user:    
             return {"type":"fail", "message":"Invalid email or password."}, 401
         
-        data = {'firstName': user.first_name,
-                'lastName': user.last_name, 
+        data = {
                 'email': user.email, 
-                'phoneNo': user.phone, 
-                'password': 'gfds', 
-                'role': 'company'
+                'role': user.role,
+                'is_active': user.is_active,
                 }
+        return jsonify({"type":"success", "message":"Login successful.", "data":data}), 200
     except Exception as e:
         return {"type":"invalid", "message":"Invalid request."}, 400
 
@@ -62,22 +62,45 @@ def admin():
 def register():
     if not verify_api(request):
         return {"type":"invalid", "message":"Invalid request."}, 401
-    data = request.get_json()
+    data = json.loads(request.form.get("data"))
     print(data)
-    fname = data.get("firstName")
-    lname = data.get("lastName")
     email = data.get("email")
-    phone = data.get("phoneNo")
     password = data.get("password")
     role = data.get("role")
     try:
         user = User.query.filter_by(email=email).first()
         if not user:
-            user = User(email=email, phone=phone, password=password, role=role)
+            user = User(email=email, password=password, role=role)
             db.session.add(user)
             db.session.commit()
             if role == "student":
-                student = StudentProfile(user_id=user.id, first_name=fname, last_name=lname, bio="", cgpa="", )
+                fname = data.student.get("firstName")
+                lname = data.student.get("lastName")
+                phone = data.student.get("phoneNo")
+                address = data.student.get("address")
+                bio = data.student.get("bio")
+                branch = data.student.get("branch")
+                cgpa = data.student.get("cgpa")
+                course = data.student.get("course")
+                dateOfBirth = data.student.get("dateOfBirth")
+                expectedGraduation = data.student.get("expectedGraduation")
+                gender = data.student.get("gender")
+                resume = request.files.get("resume")
+                student = StudentProfile(user_id=user.id, first_name=fname, last_name=lname, bio=bio, cgpa=cgpa, phone=phone, branch=branch, graduation_year=expectedGraduation, gender=gender, address=address, course=course, date_of_birth=dateOfBirth, resume_file_path=resume.filename)
+                db.session.add(student)
+                db.session.commit()
+                resume.save(f"uploads/{resume.filename}")
+            elif role == "company":
+                address = data.company.get("address")
+                companyName = data.company.get("companyName")
+                hrName = data.company.get("hrName")
+                hrContact = data.company.get("hrContact")
+                description = data.company.get("description")
+                website = data.company.get("website")
+                company = CompanyProfile(user_id=user.id, company_name=companyName, hr_name=hrName, hr_contact=hrContact, description=description, website=website)
+                db.session.add(company)
+                db.session.commit()
+
             return {"type":"success", "message":"User registered successfully. Please login."}, 200
         else:
             return {"type":"error", "message":"Email already registered. Please login."}, 200
@@ -86,13 +109,6 @@ def register():
         return {"type":"invalid", "message":"Invalid request."}, 400
 
 
-
-@app.route("/submit", methods=["GET", "POST"])
-def submit():
-    if request.method == "POST":
-        return "You Sent Data!"
-    return "You Are Viewing The Form."
-    
 
 if __name__ == "__main__":
     app.run(debug=True)

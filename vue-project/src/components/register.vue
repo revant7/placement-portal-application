@@ -87,7 +87,6 @@ async function registerUser() {
     let response = await fetch(api + '/register', {
         method: 'POST',
         headers: {
-            "Content-Type": "application/json",
             "x-api-key": "iitm-placement-portal-project"
         },
         body: data

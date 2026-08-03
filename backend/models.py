@@ -35,6 +35,7 @@ class StudentProfile(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, unique=True)
     first_name = db.Column(db.String(26), nullable=False)
     last_name = db.Column(db.String(26), nullable=True)
+    phone = db.Column(db.String(10), nullable=False, unique=True)
     bio = db.Column(db.String(1024), nullable=True)
     branch = db.Column(db.String(100), nullable=False)
     cgpa = db.Column(db.Float, nullable=False)

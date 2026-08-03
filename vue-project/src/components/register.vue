@@ -78,25 +78,22 @@ function nextStep() {
 }
 async function registerUser() {
     console.log(JSON.parse(JSON.stringify(form)))
+    const data = new FormData()
+    data.append("data", JSON.stringify(form))
+    if (form.role === "student"){
+        data.append("resume", form.student.resume)
+    }
+    
     let response = await fetch(api + '/register', {
         method: 'POST',
         headers: {
             "Content-Type": "application/json",
             "x-api-key": "iitm-placement-portal-project"
         },
-        body: JSON.stringify(form)
+        body: data
     })
     if (response.ok) {
-        alert("Registration successful!");
-        form = reactive({
-            firstName: "",
-            lastName: "",
-            email: "",
-            phoneNo: "",
-            password: "",
-            role: "",
-
-        })
+        step.value = 3
     } else {
         alert("Registration failed. Please try again.");
     }

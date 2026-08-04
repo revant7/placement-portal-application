@@ -8,12 +8,17 @@ import json
 def create_app():
     app = Flask(__name__)
 
+    app.secret_key = "qwertfxcvbnmfdefgnmjytedfbnkutrdvbhgfrtyhbdcvbnjuytr"
     app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///site.db'
     app.config['SECRET_KEY'] = 'your-secret-key'
     app.config['DEBUG'] = True
 
     db.init_app(app)
-    CORS(app)
+    CORS(
+        app,
+        supports_credentials=True,
+        origins=["http://localhost:5173"]
+    )
 
     with app.app_context():
         print("Connecting to the database...")
@@ -33,29 +38,23 @@ def login():
     if not verify_api(request):
         return {"type":"invalid", "message":"Invalid request."}, 401
     data = request.get_json()
-    print(data)
     email = data.get("email")
     password = data.get("password")
     try:
         user = User.query.filter_by(email=email,password=password).first()
         if not user:    
             return {"type":"fail", "message":"Invalid email or password."}, 401
-        
-        data = {
-                'email': user.email, 
-                'role': user.role,
-                'is_active': user.is_active,
-                }
-        return jsonify({"type":"success", "message":"Login successful.", "data":data}), 200
+        session['user_id'] = user.id
+        session['role'] = user.role
+        print(session)
+        user_data = {
+            "id":user.id,
+            "role":user.role,
+            "email":user.email
+        }
+        return jsonify({"type":"success", "message":"Login successful.", "user":user_data}), 200
     except Exception as e:
         return {"type":"invalid", "message":"Invalid request."}, 400
-
-    
-
-@app.route("/admin")
-def admin():
-    return "Hello Admin"
-
 
 
 @app.route("/register", methods=["POST"])
@@ -63,7 +62,6 @@ def register():
     if not verify_api(request):
         return {"type":"invalid", "message":"Invalid request."}, 401
     data = json.loads(request.form.get("data"))
-    print(data)
     email = data.get("email")
     password = data.get("password")
     role = data.get("role")
@@ -108,6 +106,26 @@ def register():
     except Exception as e:
         return {"type":"invalid", "message":"Invalid request."}, 400
 
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    if not verify_api(request):
+        return {"type":"invalid", "message":"Invalid request."}, 401
+    session.clear()
+    return {"type":"success", "message":"Logged out successfully."}, 200
+
+
+@app.route('/check-login', methods=["GET"])
+def check_login():
+    print(session)
+    if "user_id" in session:
+        return { "loggedIn":True }, 200
+    return { "loggedIn":False }, 401
+
+
+@app.route("/admin")
+def admin():
+    return "Hello Admin"
 
 
 if __name__ == "__main__":

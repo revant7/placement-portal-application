@@ -37,7 +37,7 @@ import RegisterStud from './registerStud.vue';
 import RegisterComp from './registerComp.vue';
     
 
-const api = 'http://127.0.0.1:5000'
+const api = 'http://localhost:5000'
 const step = ref(1)
 
 let form = reactive({

@@ -22,21 +22,37 @@
 
 <script setup>
 import { reactive } from 'vue';
-const api = 'http://127.0.0.1:5000'
+import { isLoggedIn, role } from "../auth";
+const api = "http://localhost:5000"
 let form = reactive({
     email:'',
     password:'',
 })
 async function loginUser(){
-    console.log(form)
     let response = await fetch(api+'/login', {
         method:'POST',
+        credentials: 'include',
         headers:{
             "content-type":"application/json",
             "x-api-key":"iitm-placement-portal-project"
         },
         body: JSON.stringify(form)
     })
-    console.log(await response.json())
+    if (await response.ok){
+        let data = await response.json()
+        console.log(data)
+        isLoggedIn.value = true;
+        role.value = data.user.role
+    } else if (await response.status == 401){
+        let data = await response.json()
+        alert(data.message)
+    } else if (await response.status == 400){
+        let data = await response.json()
+        alert(data.message)
+    } else {
+        let data = await response.json()
+        alert(data.message)
+
+    }
 }
 </script>

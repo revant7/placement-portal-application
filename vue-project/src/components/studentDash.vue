@@ -193,7 +193,7 @@ async function fetch_data() {
         },
     })
     data.value = await response.json()
-    console.log(data)
+    console.log(data.value)
     
 }
 

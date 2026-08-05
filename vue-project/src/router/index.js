@@ -8,7 +8,10 @@ import companyDash from "@/components/companyDash.vue"
 import studentProfile from "@/components/studentProfile.vue"
 import companyProfile from "@/components/companyProfile.vue"
 import adminDash from "@/components/adminDash.vue"
-
+import createDrive from "@/components/createDrive.vue";
+import reviewDrive from "@/components/reviewDrive.vue";
+import CreateDrive from "@/components/createDrive.vue";
+import ReviewDrive from "@/components/reviewDrive.vue";
 
 const routes = [
     {
@@ -35,10 +38,12 @@ const routes = [
         children:[
             {
                 path: 'dashboard',
+                name: 'student_dashboard',
                 component: studentDash
             },
             {
                 path: 'profile',
+                name: 'student_profile',
                 component: studentProfile
             }
         ]
@@ -52,12 +57,25 @@ const routes = [
         children: [
             {
                 path: 'dashboard',
+                name: 'company_dashboard',
                 component: companyDash
             },
             {
                 path: 'profile',
+                name: 'company_profile',
                 component: companyProfile
             },
+            {
+                path: 'create-drive',
+                name: 'company_create_drive',
+                component: CreateDrive
+            }, 
+            {
+                path: 'review-drive/:id',
+                name: 'company_review_drive',
+                component: ReviewDrive, 
+                props: true
+            }
         ]
     },
     {

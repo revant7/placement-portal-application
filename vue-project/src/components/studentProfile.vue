@@ -92,3 +92,29 @@
         </div>
     </div>
 </template>
+
+<script setup>
+import { onMounted, ref } from 'vue';
+import { api } from '@/auth';
+const data = ref({});
+
+async function loadProfile() {
+    const response = await fetch(api+'/student/profile',
+        {
+            credentials: 'include',
+            method: 'GET'
+        })
+    const fetched_data = await response.json()
+    if (response.ok){
+        data.value = fetched_data
+        console.log(fetched_data)
+    } else {
+        console.log(fetched_data)
+    }
+}
+
+onMounted(() => {
+    loadProfile();
+})
+
+</script>

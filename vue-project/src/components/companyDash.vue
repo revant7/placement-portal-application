@@ -5,9 +5,9 @@
                 <h2 class="h3 mb-1 text-gray-800 fw-bold">Welcome back, TechNova!</h2>
                 <p class="text-muted mb-0">Here is what's happening with your placement drives today.</p>
             </div>
-            <button class="btn btn-primary shadow-sm">
+            <router-link :to="{ name: 'company_create_drive' }"><button class="btn btn-primary shadow-sm">
                 + Create New Drive
-            </button>
+            </button></router-link>
         </div>
         <div class="row g-4 mb-4">
             <div class="col-xl-3 col-md-6">
@@ -98,7 +98,7 @@
                                 <td><span class="badge bg-light text-dark border">145 Applied</span></td>
                                 <td><span class="badge rounded-pill bg-success">Active</span></td>
                                 <td class="text-end pe-4">
-                                    <button class="btn btn-sm btn-outline-primary me-1">Review</button>
+                                    <router-link :to="{ name: 'company_review_drive', params: {id: '1'} }"></router-link><button class="btn btn-sm btn-outline-primary me-1">Review</button>
                                 </td>
                             </tr>
                             <tr>
@@ -133,7 +133,28 @@
     </div>
 </template>
 
+<script setup>
+import { ref, onMounted, compile } from 'vue';
+import { api } from '@/auth';
+const drives = ref({})
 
+async function loadDrives() {
+    const response = await fetch(api+'/company/dashboard', {
+        method: 'GET', 
+        credentials: 'include',
+    })
+    const fetched_data = await response.json()
+    if (response.ok){
+        drives.value = fetched_data.drives;
+    } 
+    console.log(drives.value)
+}
+
+onMounted(() => {
+    loadDrives();
+})
+
+</script>
 
 
 

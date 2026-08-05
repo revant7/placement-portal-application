@@ -26,6 +26,7 @@ class CompanyProfile(db.Model):
     hr_contact = db.Column(db.String(100), nullable=False)
     description = db.Column(db.String(1024), nullable=True)
     website = db.Column(db.String(200))
+    address = db.Column(db.String(512), nullable=True)
     approval_status = db.Column(db.String(50), default='Pending') 
     drives = db.relationship('PlacementDrive', backref='company', lazy=True, cascade="all, delete-orphan")
 

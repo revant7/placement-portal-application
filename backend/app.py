@@ -13,6 +13,9 @@ from .config import Config
 from .models import db, Application, CompanyProfile, PlacementDrive, StudentProfile, User
 from .utils import verify_api
 
+from flask_admin import Admin
+from flask_admin.contrib.sqla import ModelView
+
 def create_app():
     app = Flask(__name__)
 
@@ -26,6 +29,14 @@ def create_app():
     )
     
     Migrate(app, db)
+
+    # Admin View
+    admin = Admin(app, name="Placement Portal")
+    admin.add_view(ModelView(User, db.session))
+    admin.add_view(ModelView(StudentProfile, db.session))
+    admin.add_view(ModelView(CompanyProfile, db.session))
+    admin.add_view(ModelView(PlacementDrive, db.session))
+    admin.add_view(ModelView(Application, db.session))
 
     # with app.app_context():
     #     print("Connecting to the database...")
@@ -99,6 +110,7 @@ def register():
                 db.session.add(student_obj)
                 db.session.commit()
             elif role == "company":
+                print("Company is made")
                 company = data.get("company")
                 address = company.get("address")
                 companyName = company.get("companyName")
@@ -107,6 +119,7 @@ def register():
                 description = company.get("description")
                 website = company.get("website")
                 company_obj = CompanyProfile(user_id=user.id, company_name=companyName, hr_name=hrName, hr_contact=hrContact, description=description, website=website, address=address)
+                print(company_obj)
                 db.session.add(company_obj)
                 db.session.commit()
 
@@ -325,10 +338,6 @@ def company_dashboard():
         db.session.commit()
         return {"type":"success", "message":"Placement drive created successfully."}, 200
 
-
-@app.route("/admin")
-def admin():
-    return "Hello Admin"
 
 
 if __name__ == "__main__":

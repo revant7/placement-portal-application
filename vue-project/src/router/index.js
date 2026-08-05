@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router"
+import { isLoggedIn, role, authChecked, checkLogin } from "../auth";
 import Home from '../components/home.vue'
 import Login from "@/components/login.vue"
 import Register from '@/components/register.vue'
@@ -26,24 +27,38 @@ const routes = [
         component: Register
     },
     {
-        path:'/student/dashboard',
-        name:'student_dashboard',
-        component: studentDash
+        path:'/student',
+        meta: {
+            requiresAuth: true,
+            role: 'student'
+        },
+        children:[
+            {
+                path: 'dashboard',
+                component: studentDash
+            },
+            {
+                path: 'profile',
+                component: studentProfile
+            }
+        ]
     },
     {
-        path:'/student/profile',
-        name:'student_profile',
-        component: studentProfile
-    },
-    {
-        path:'/company/dashboard',
-        name:'company_dashboard',
-        component: companyDash
-    },
-    {
-        path:'/company/profile',
-        name:'company_profile',
-        component: companyProfile
+        path:'/company',
+        meta: {
+            requiresAuth: true,
+            role: 'company'
+        },
+        children: [
+            {
+                path: 'dashboard',
+                component: companyDash
+            },
+            {
+                path: 'profile',
+                component: companyProfile
+            },
+        ]
     },
     {
         path:'/admin/dashboard',
@@ -55,6 +70,25 @@ const routes = [
 const router = createRouter({
     history:createWebHistory(),
     routes
+})
+
+router.beforeEach(async (to) => {
+    if (!authChecked.value) {
+        await checkLogin()
+    }
+    const requiresAuth = to.matched.some(
+        route => route.meta.requiresAuth
+    )
+    const requiredRole = to.matched.find(
+        route => route.meta.role
+    )?.meta.role
+    if (requiresAuth && !isLoggedIn.value) {
+        return "/login"
+    }
+
+    if (requiredRole && requiredRole !== role.value) {
+        return `/${role.value}/dashboard`
+    }
 })
 
 export default router

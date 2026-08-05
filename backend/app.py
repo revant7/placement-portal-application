@@ -222,6 +222,7 @@ def student_dashboard():
     user_id = session["user_id"]
     student_profile = StudentProfile.query.filter_by(user_id=user_id).first()
     if not student_profile:
+        print("Student profile not found for user_id:", user_id)
         return {"type":"error", "message":"Student profile not found."}, 404
     if request.method == "GET":
         applications = Application.query.filter_by(student_id=student_profile.id).all()

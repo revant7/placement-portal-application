@@ -55,6 +55,11 @@
                     <input type="file" accept=".pdf,.doc,.docx" class="form-control"
                         v-on:change="(e) => { student.resume = e.target.files[0] }">
                 </div>
+                <div class="mb-3">
+                    <label class="form-label">Profile Photo</label>
+                    <input type="file" accept="image/*" class="form-control"
+                        v-on:change="(e) => { student.profilePhoto = e.target.files[0] }">
+                </div>
                 <button class="btn btn-success w-100" type="button" v-on:click="emit('submit')">Register</button>
             </form>
         </div>

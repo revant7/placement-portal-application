@@ -46,6 +46,7 @@ class StudentProfile(db.Model):
     gender = db.Column(db.String(26), nullable=False)
     graduation_year = db.Column(db.Date, nullable=False)
     resume_file_path = db.Column(db.String(255), nullable=True)
+    profile_photo_path = db.Column(db.String(255), nullable=True)
     address = db.Column(db.String(512), nullable=True)
 
     applications = db.relationship('Application', backref='student', lazy=True, cascade="all, delete-orphan")

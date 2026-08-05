@@ -4,7 +4,7 @@ import json
 import os
 import traceback
 
-from flask import Flask, jsonify, request, session
+from flask import Flask, jsonify, request, send_from_directory, session
 from flask_cors import CORS
 from flask_migrate import Migrate
 from werkzeug.utils import secure_filename
@@ -16,10 +16,31 @@ from .utils import verify_api
 from flask_admin import Admin
 from flask_admin.contrib.sqla import ModelView
 
+
+def save_student_file(file, student_id, upload_folder, suffix=None):
+    if not file or not file.filename:
+        return None
+
+    filename = secure_filename(file.filename)
+    name, extension = os.path.splitext(filename)
+    saved_name = f"{name}_{student_id}{extension}" if suffix is None else f"{suffix}_{student_id}{extension}"
+    os.makedirs(upload_folder, exist_ok=True)
+    file.save(os.path.join(upload_folder, saved_name))
+    return saved_name
+
+
+def parse_date(value):
+    if not value:
+        return None
+    if isinstance(value, date):
+        return value
+    return datetime.strptime(value[:10], "%Y-%m-%d").date()
+
 def create_app():
     app = Flask(__name__)
 
     app.config.from_object(Config)
+    app.config.setdefault("UPLOAD_FOLDER", os.path.abspath("uploads"))
 
     db.init_app(app)
     CORS(
@@ -102,12 +123,12 @@ def register():
                 expectedGraduation = datetime.strptime(student.get("expectedGraduation"),"%Y-%m-%d").date()
                 gender = student.get("gender")
                 resume = request.files.get("resume")
-                resume_filename = None
-                if resume and resume.filename:
-                    resume_filename = secure_filename(resume.filename)
-                    resume.save(f'./uploads/{resume_filename}')
-                student_obj = StudentProfile(user_id=user.id, first_name=fname, last_name=lname, bio=bio, cgpa=cgpa, phone=phone, branch=branch, graduation_year=expectedGraduation, gender=gender, address=address, course=course, date_of_birth=dateOfBirth, resume_file_path=resume_filename)
+                profile_photo = request.files.get("profilePhoto")
+                student_obj = StudentProfile(user_id=user.id, first_name=fname, last_name=lname, bio=bio, cgpa=cgpa, phone=phone, branch=branch, graduation_year=expectedGraduation, gender=gender, address=address, course=course, date_of_birth=dateOfBirth)
                 db.session.add(student_obj)
+                db.session.commit()
+                student_obj.resume_file_path = save_student_file(resume, student_obj.id, app.config["UPLOAD_FOLDER"])
+                student_obj.profile_photo_path = save_student_file(profile_photo, student_obj.id, app.config["UPLOAD_FOLDER"], "profile_photo")
                 db.session.commit()
             elif role == "company":
                 print("Company is made")
@@ -169,28 +190,63 @@ def student_profile():
             "address": student_profile.address,
             "course": student_profile.course,
             "dateOfBirth": student_profile.date_of_birth,
-            "resumeFilePath": student_profile.resume_file_path
+            "resumeFilePath": student_profile.resume_file_path,
+            "profilePhotoPath": student_profile.profile_photo_path,
+            "profilePhotoUrl": f"/student/profile/photo/{student_profile.profile_photo_path}" if student_profile.profile_photo_path else None,
+            "email": student_profile.user.email
         }
-        return {"type":"success", "message":"Student dashboard data retrieved.", "profile": profile_data}, 200
+        return {"type":"success", "message":"Student profile data retrieved.", "profile": profile_data}, 200
     elif request.method == "POST":
-        data = request.get_json()
+        if request.content_type and request.content_type.startswith("multipart/form-data"):
+            data = json.loads(request.form.get("data", "{}"))
+            resume = request.files.get("resume")
+            profile_photo = request.files.get("profilePhoto")
+        else:
+            data = request.get_json()
+            resume = None
+            profile_photo = None
+
         student_profile.first_name = data.get("firstName", student_profile.first_name)
         student_profile.last_name = data.get("lastName", student_profile.last_name)
         student_profile.bio = data.get("bio", student_profile.bio)
         student_profile.cgpa = data.get("cgpa", student_profile.cgpa)
         student_profile.phone = data.get("phoneNo", student_profile.phone)
         student_profile.branch = data.get("branch", student_profile.branch)
-        student_profile.graduation_year = data.get("graduationYear", student_profile.graduation_year)
+        student_profile.graduation_year = parse_date(data.get("graduationYear")) or student_profile.graduation_year
         student_profile.gender = data.get("gender", student_profile.gender)
         student_profile.address = data.get("address", student_profile.address)
         student_profile.course = data.get("course", student_profile.course)
-        student_profile.date_of_birth = data.get("dateOfBirth", student_profile.date_of_birth)
+        student_profile.date_of_birth = parse_date(data.get("dateOfBirth")) or student_profile.date_of_birth
+        if resume and resume.filename:
+            student_profile.resume_file_path = save_student_file(resume, student_profile.id, app.config["UPLOAD_FOLDER"])
+        if profile_photo and profile_photo.filename:
+            student_profile.profile_photo_path = save_student_file(profile_photo, student_profile.id, app.config["UPLOAD_FOLDER"], "profile_photo")
         db.session.commit()
         return {"type":"success", "message":"Student profile updated successfully."}, 200
     elif request.method == "DELETE":
         db.session.delete(student_profile)
         db.session.commit()
         return {"type":"success", "message":"Student profile deleted successfully."}, 200
+
+
+@app.route("/student/profile/resume", methods=["GET"])
+def student_resume():
+    if "user_id" not in session or session.get("role") != "student":
+        return {"type":"error", "message":"Unauthorized access."}, 401
+    student_profile = StudentProfile.query.filter_by(user_id=session["user_id"]).first()
+    if not student_profile or not student_profile.resume_file_path:
+        return {"type":"error", "message":"Resume not found."}, 404
+    return send_from_directory(app.config["UPLOAD_FOLDER"], student_profile.resume_file_path, as_attachment=True)
+
+
+@app.route("/student/profile/photo/<path:filename>", methods=["GET"])
+def student_profile_photo(filename):
+    if "user_id" not in session or session.get("role") != "student":
+        return {"type":"error", "message":"Unauthorized access."}, 401
+    student_profile = StudentProfile.query.filter_by(user_id=session["user_id"]).first()
+    if not student_profile or filename != student_profile.profile_photo_path:
+        return {"type":"error", "message":"Profile photo not found."}, 404
+    return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
     
 
 
@@ -293,7 +349,7 @@ def student_dashboard():
         return {"type":"success", "message":"Application withdrawn successfully."}, 200
 
 
-@app.route("/company/dashboard", methods=["GET", "POST"])
+@app.route("/company/dashboard", methods=["GET"])
 def company_dashboard():
     if "user_id" not in session or session.get("role") != "company":
         return {"type":"error", "message":"Unauthorized access."}, 401
@@ -307,11 +363,11 @@ def company_dashboard():
         for drive in drives:
             drive_data = {
                 "id": drive.id,
-                "title": drive.title,
-                "description": drive.description,
-                "date": drive.date.isoformat(),
-                "location": drive.locations,
+                "title": drive.job_title,
+                "description": drive.job_description,
+                "locations": drive.locations,
                 "job_type": drive.job_type,
+                "ctc": drive.ctc,
                 "application_deadline": drive.application_deadline.isoformat(),
                 "status": drive.status,
                 "eligible_branches": drive.eligible_branches,
@@ -322,23 +378,92 @@ def company_dashboard():
             }
             drives_data.append(drive_data)
         return {"type":"success", "message":"Company dashboard data retrieved.", "drives": drives_data}, 200
-    elif request.method == "POST":
-        data = request.get_json()
-        job_title = data.get("jobTitle")
-        job_description = data.get("jobDescription")
-        eligible_branches = data.get("eligibleBranches")
-        min_cgpa = data.get("minCgpa")
-        eligible_year = data.get("eligibleYear")
-        locations = data.get("locations")
-        job_type = data.get("jobType")
-        application_deadline = data.get("applicationDeadline")
-        status = data.get("status", "Pending")
-        new_drive = PlacementDrive(company_id=company_profile.id, job_title=job_title, job_description=job_description, eligible_branches=eligible_branches, min_cgpa=min_cgpa, eligible_year=eligible_year, locations=locations, job_type=job_type, application_deadline=application_deadline, status=status)
-        db.session.add(new_drive)
-        db.session.commit()
-        return {"type":"success", "message":"Placement drive created successfully."}, 200
+    
 
 
+@app.route("/company/create-drive", methods=["POST", "PATCH"])
+def company_create_drive():
+    if "user_id" not in session or session.get("role") != "company":
+        return {"type":"error", "message":"Unauthorized access."}, 401
+    user_id = session["user_id"]
+    company_profile = CompanyProfile.query.filter_by(user_id=user_id).first()
+    if not company_profile:
+        return {"type":"error", "message":"Company profile not found."}, 404
+
+    if request.method == "POST":
+        try:
+            data = request.get_json()
+            job_title = data.get("jobTitle")
+            job_description = data.get("jobDescription")
+            eligible_branches = data.get("eligibleBranches")
+            min_cgpa = data.get("minimumCgpa")
+            eligible_year = data.get("targetGraduationYear")
+            locations = data.get("locations")
+            job_type = data.get("jobType")
+            ctc = data.get("ctc")
+            application_deadline = datetime.strptime(data.get("applicationDeadline"), "%Y-%m-%dT%H:%M")
+            status = data.get("status", "Pending")
+            new_drive = PlacementDrive(company_id=company_profile.id, job_title=job_title, job_description=job_description, eligible_branches=eligible_branches, min_cgpa=min_cgpa, eligible_year=eligible_year, locations=locations, job_type=job_type, application_deadline=application_deadline, status=status, ctc=ctc)
+            db.session.add(new_drive)
+            db.session.commit()
+            return {"type":"success", "message":"Placement drive created successfully."}, 200
+        except Exception as e:
+            traceback.print_exc()
+            print(e)
+            return {"Error":"Error"}, 400 
+
+
+@app.route("/company/review-drive/<int:drive_id>", methods=["GET"])
+def company_review_drive(drive_id):
+    if "user_id" not in session or session.get("role") != "company":
+        return {"type":"error", "message":"Unauthorized access."}, 401
+    user_id = session["user_id"]
+    company_profile = CompanyProfile.query.filter_by(user_id=user_id).first()
+    if not company_profile:
+        return {"type":"error", "message":"Company profile not found."}, 404
+
+    drive = PlacementDrive.query.filter_by(id=drive_id, company_id=company_profile.id).first()
+    if not drive:
+        return {"type":"error", "message":"Placement drive not found."}, 404
+    applications = Application.query.filter_by(drive_id=drive.id).all()
+    applications_data = []
+    for application in applications:
+        student = StudentProfile.query.get(application.student_id)
+        user = User.query.get(student.user_id)
+        student_data = {
+            "firstName": student.first_name,
+            "lastName": student.last_name,
+            "email": user.email,
+            "branch": student.branch,
+            "year": student.graduation_year.isoformat(),
+            "cgpa": student.cgpa,
+            "resumeFilePath": student.resume_file_path
+        }
+
+        application_data = {
+            "id": application.id,
+            "student": student_data,
+            "status": application.status,
+            "appliedAt": application.applied_at.isoformat()
+        }
+        applications_data.append(application_data)
+    drive_data = {
+        "id": drive.id,
+        "title": drive.job_title,
+        "description": drive.job_description,
+        "locations": drive.locations,
+        "job_type": drive.job_type,
+        "ctc": drive.ctc,
+        "application_deadline": drive.application_deadline.isoformat(),
+        "status": drive.status,
+        "eligible_branches": drive.eligible_branches,
+        "min_cgpa": drive.min_cgpa,
+        "eligible_year": drive.eligible_year,
+        "created_at": drive.created_at.isoformat(),
+        "applications": applications_data,
+    }
+
+    return {"type":"success", "message":"Placement drive data retrieved.", "drive": drive_data}, 200
 
 if __name__ == "__main__":
     app.run(debug=True)

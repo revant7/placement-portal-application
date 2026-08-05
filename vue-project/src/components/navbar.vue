@@ -17,10 +17,15 @@
               to="/login">Login</router-link></li>
           <li class="nav-item" v-if="!isLoggedIn"><router-link class="btn btn-success ms-2"
               to="/register">Register</router-link></li>
-          <li class="nav-item" v-if="isLoggedIn"><router-link class="btn btn-success ms-2"
-              :to="`/${ role }/dashboard`">Dashboard</router-link></li>
-          <li class="nav-item" v-if="isLoggedIn"><button class="btn btn-danger ms-2"
-              v-on:click="logout">Logout</button></li>
+          <li class="nav-item" v-if="isLoggedIn && role"><router-link class="btn btn-success ms-2"
+              :to="`/${role}/dashboard`">Dashboard</router-link></li>
+          <li class="nav-item" v-if="isLoggedIn && role">
+            <router-link :to="`/${role}/profile`" class="btn btn-outline-primary d-flex align-items-center mx-2">
+              <i class="bi bi-person-circle me-2"></i> Profile
+            </router-link>
+          </li>
+          <li class="nav-item" v-if="isLoggedIn"><button class="btn btn-danger ms-2" v-on:click="logout">Logout</button>
+          </li>
         </ul>
       </div>
     </div>
@@ -29,7 +34,11 @@
 
 <script setup>
 import { isLoggedIn, role } from "../auth";
-const api = "http://localhost:5000"
+import { useRouter } from "vue-router";
+import { api } from '@/auth';
+
+const router = useRouter()
+
 async function logout() {
   await fetch(api + "/logout", {
     method: "POST",
@@ -37,7 +46,7 @@ async function logout() {
   })
   isLoggedIn.value = false;
   role.value = null;
-  router.push("/");
+  router.push("/login");
 
 }
 

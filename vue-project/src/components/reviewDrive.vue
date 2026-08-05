@@ -20,14 +20,21 @@
                 <div class="row align-items-center">
                     <div class="col-md-8">
                         <h4 class="fw-bold mb-2">Software Development Engineer</h4>
-                        <div class="d-flex gap-3 text-muted small mb-0">
-                            <span><span class="fw-semibold">ID:</span> DRV-2026-001</span>
-                            <span>|</span>
-                            <span><span class="fw-semibold">Branches:</span> CSE, IT</span>
-                            <span>|</span>
-                            <span><span class="fw-semibold">Min CGPA:</span> 7.5</span>
-                            <span>|</span>
-                            <span><span class="fw-semibold">Deadline:</span> 15 Sep 2026</span>
+                        <div class="d-flex flex-wrap gap-3 text-muted small mb-2">
+                            <span><span class="fw-semibold text-dark">ID:</span> DRV-2026-001</span>
+                            <span class="opacity-25">|</span>
+                            <span><span class="fw-semibold text-dark">Type:</span> Full-Time</span>
+                            <span class="opacity-25">|</span>
+                            <span><span class="fw-semibold text-dark">CTC:</span> 12.5 LPA</span>
+                            <span class="opacity-25">|</span>
+                            <span><span class="fw-semibold text-dark">Location:</span> Bangalore, Gurugram</span>
+                        </div>
+                        <div class="d-flex flex-wrap gap-3 text-muted small mb-0">
+                            <span><span class="fw-semibold text-dark">Branches:</span> CSE, IT</span>
+                            <span class="opacity-25">|</span>
+                            <span><span class="fw-semibold text-dark">Min CGPA:</span> 7.5</span>
+                            <span class="opacity-25">|</span>
+                            <span><span class="fw-semibold text-dark">Deadline:</span> 15 Sep 2026</span>
                         </div>
                     </div>
                     <div class="col-md-4 text-md-end mt-3 mt-md-0">
@@ -174,23 +181,26 @@
 
 
 <style scoped>
-    .form-control:focus, .form-select:focus {
-        border-color: #0d6efd;
-        box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15);
-    }
-    .applicant-avatar {
-        width: 40px;
-        height: 40px;
-        background-color: #e3f2fd;
-        color: #0d6efd;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: bold;
-        border-radius: 50%;
-    }
-    .drive-summary-card {
-        background: linear-gradient(135deg, #f8f9fc 0%, #eef2f7 100%);
-        border-left: 4px solid #0d6efd;
-    }
+.form-control:focus,
+.form-select:focus {
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15);
+}
+
+.applicant-avatar {
+    width: 40px;
+    height: 40px;
+    background-color: #e3f2fd;
+    color: #0d6efd;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    border-radius: 50%;
+}
+
+.drive-summary-card {
+    background: linear-gradient(135deg, #f8f9fc 0%, #eef2f7 100%);
+    border-left: 4px solid #0d6efd;
+}
 </style>

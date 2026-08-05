@@ -22,8 +22,11 @@
 
 <script setup>
 import { reactive } from 'vue';
-import { isLoggedIn, role } from "../auth";
-const api = "http://localhost:5000"
+import { isLoggedIn, role, api } from "../auth";
+import { useRouter } from 'vue-router';
+
+const router = useRouter()
+
 let form = reactive({
     email:'',
     password:'',
@@ -43,6 +46,7 @@ async function loginUser(){
         console.log(data)
         isLoggedIn.value = true;
         role.value = data.user.role
+        router.push(`/${role.value}/dashboard`)
     } else if (await response.status == 401){
         let data = await response.json()
         alert(data.message)

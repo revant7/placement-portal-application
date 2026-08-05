@@ -58,6 +58,7 @@ let form = reactive({
         gender: "",
         address: "",
         resume: "",
+        profilePhoto: "",
     },
     company: {
         companyName: "",
@@ -80,7 +81,12 @@ async function registerUser() {
     const data = new FormData()
     data.append("data", JSON.stringify(form))
     if (form.role === "student"){
-        data.append("resume", form.student.resume)   
+        if (form.student.resume) {
+            data.append("resume", form.student.resume)
+        }
+        if (form.student.profilePhoto) {
+            data.append("profilePhoto", form.student.profilePhoto)
+        }
     }
     
     let response = await fetch(api + '/register', {

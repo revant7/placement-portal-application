@@ -8,8 +8,6 @@ import companyDash from "@/components/companyDash.vue"
 import studentProfile from "@/components/studentProfile.vue"
 import companyProfile from "@/components/companyProfile.vue"
 import adminDash from "@/components/adminDash.vue"
-import createDrive from "@/components/createDrive.vue";
-import reviewDrive from "@/components/reviewDrive.vue";
 import CreateDrive from "@/components/createDrive.vue";
 import ReviewDrive from "@/components/reviewDrive.vue";
 

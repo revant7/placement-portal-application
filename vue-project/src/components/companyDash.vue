@@ -6,8 +6,8 @@
                 <p class="text-muted mb-0">Here is what's happening with your placement drives today.</p>
             </div>
             <router-link :to="{ name: 'company_create_drive' }"><button class="btn btn-primary shadow-sm">
-                + Create New Drive
-            </button></router-link>
+                    + Create New Drive
+                </button></router-link>
         </div>
         <div class="row g-4 mb-4">
             <div class="col-xl-3 col-md-6">
@@ -16,7 +16,7 @@
                         <div class="row align-items-center">
                             <div class="col">
                                 <div class="text-xs fw-bold text-primary text-uppercase mb-1">Total Drives</div>
-                                <div class="h3 mb-0 fw-bold text-dark">12</div>
+                                <div class="h3 mb-0 fw-bold text-dark">{{ drives.length }}</div>
                             </div>
                             <div class="col-auto">
                                 <span class="fs-2 text-muted opacity-50">🏢</span>
@@ -31,7 +31,7 @@
                         <div class="row align-items-center">
                             <div class="col">
                                 <div class="text-xs fw-bold text-success text-uppercase mb-1">Active Drives</div>
-                                <div class="h3 mb-0 fw-bold text-dark">3</div>
+                                <div class="h3 mb-0 fw-bold text-dark">{{ activeDrivesCount }}</div>
                             </div>
                             <div class="col-auto">
                                 <span class="fs-2 text-muted opacity-50">🟢</span>
@@ -46,7 +46,7 @@
                         <div class="row align-items-center">
                             <div class="col">
                                 <div class="text-xs fw-bold text-info text-uppercase mb-1">Total Applicants</div>
-                                <div class="h3 mb-0 fw-bold text-dark">458</div>
+                                <div class="h3 mb-0 fw-bold text-dark">{{ totalApplications }}</div>
                             </div>
                             <div class="col-auto">
                                 <span class="fs-2 text-muted opacity-50">📄</span>
@@ -61,7 +61,7 @@
                         <div class="row align-items-center">
                             <div class="col">
                                 <div class="text-xs fw-bold text-warning text-uppercase mb-1">Shortlisted</div>
-                                <div class="h3 mb-0 fw-bold text-dark">42</div>
+                                <div class="h3 mb-0 fw-bold text-dark">{{ shortlistedStudents }}</div>
                             </div>
                             <div class="col-auto">
                                 <span class="fs-2 text-muted opacity-50">⭐</span>
@@ -88,41 +88,32 @@
                                 <th scope="col" class="text-end pe-4">Actions</th>
                             </tr>
                         </thead>
-                        <tbody>
-                            <tr>
+                        <tbody v-if="drives.length > 0">
+                            <tr v-for="drive in drives">
                                 <td class="ps-4">
-                                    <div class="fw-bold">Software Development Engineer</div>
-                                    <div class="text-muted small">ID: DRV-2026-001</div>
+                                    <div class="fw-bold text-dark">{{ drive.title }}</div>
+                                    <div class="d-flex gap-2 mt-1">
+                                        <span
+                                            class="badge bg-light text-secondary border border-secondary-subtle fw-normal">
+                                            💼 {{ drive.job_type }}
+                                        </span>
+                                        <span
+                                            class="badge bg-light text-secondary border border-secondary-subtle fw-normal">
+                                            📍 {{ drive.locations }}
+                                        </span>
+                                        <span
+                                            class="badge bg-light text-success border border-success-subtle fw-normal">
+                                            💰 {{ drive.ctc }}
+                                        </span>
+                                    </div>
                                 </td>
-                                <td>2026 | CSE, IT</td>
-                                <td><span class="badge bg-light text-dark border">145 Applied</span></td>
-                                <td><span class="badge rounded-pill bg-success">Active</span></td>
+                                <td>{{ drive.eligible_year }} | {{ drive.eligible_branches }}</td>
+                                <td><span class="badge bg-light text-dark border">{{ drive.applications }}</span></td>
+                                <td><span class="badge rounded-pill bg-success">{{ drive.status }}</span></td>
                                 <td class="text-end pe-4">
-                                    <router-link :to="{ name: 'company_review_drive', params: {id: '1'} }"></router-link><button class="btn btn-sm btn-outline-primary me-1">Review</button>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td class="ps-4">
-                                    <div class="fw-bold">Data Science Intern</div>
-                                    <div class="text-muted small">ID: DRV-2026-002</div>
-                                </td>
-                                <td>2027 | All Branches</td>
-                                <td><span class="badge bg-light text-dark border">89 Applied</span></td>
-                                <td><span class="badge rounded-pill bg-success">Active</span></td>
-                                <td class="text-end pe-4">
-                                    <button class="btn btn-sm btn-outline-primary me-1">Review</button>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td class="ps-4">
-                                    <div class="fw-bold">Product Manager</div>
-                                    <div class="text-muted small">ID: DRV-2025-014</div>
-                                </td>
-                                <td>2025 | MBA, CSE</td>
-                                <td><span class="badge bg-light text-dark border">224 Applied</span></td>
-                                <td><span class="badge rounded-pill bg-secondary">Closed</span></td>
-                                <td class="text-end pe-4">
-                                    <button class="btn btn-sm btn-outline-secondary me-1">Results</button>
+                                    <router-link
+                                        :to="{ name: 'company_review_drive', params: { id: drive.id } }"><button
+                                            class="btn btn-sm btn-outline-primary me-1">Review</button></router-link>
                                 </td>
                             </tr>
                         </tbody>
@@ -134,21 +125,38 @@
 </template>
 
 <script setup>
-import { ref, onMounted, compile } from 'vue';
+import { ref, onMounted, computed } from 'vue';
 import { api } from '@/auth';
-const drives = ref({})
+const drives = ref([])
 
 async function loadDrives() {
-    const response = await fetch(api+'/company/dashboard', {
-        method: 'GET', 
+    const response = await fetch(api + '/company/dashboard', {
+        method: 'GET',
         credentials: 'include',
     })
     const fetched_data = await response.json()
-    if (response.ok){
+    if (response.ok) {
         drives.value = fetched_data.drives;
-    } 
+    }
     console.log(drives.value)
 }
+const activeDrivesCount = computed(() => {
+    return drives.value.filter(drive => drive.status === 'Active').length
+})
+
+const totalApplications = computed(() => {
+    const total = drives.value.reduce((sum, drive) => {
+        const count = Number(drive.applications) || 0;
+        return sum + count;
+    }, 0);
+    return total.toFixed(0);
+});
+
+// const shortlistedStudents = computed(() => {
+//     return drives.value.reduce((total, drive) => total + drive.applications.filter(student => student.status === 'Shortlisted').length, 0).toFixed(0)
+// })  
+
+const shortlistedStudents = 0
 
 onMounted(() => {
     loadDrives();

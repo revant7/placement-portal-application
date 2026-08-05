@@ -5,19 +5,19 @@
             <form>
                 <div class="mb-3">
                     <label class="form-label">Company Name</label>
-                    <input type="text" class="form-control" placeholder="John" v-model="company.companyName">
+                    <input type="text" class="form-control" placeholder="Company name" v-model="company.companyName">
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Description</label>
-                    <input type="text" class="form-control" placeholder="John" v-model="company.description">
+                    <input type="text" class="form-control" placeholder="Company description" v-model="company.description">
                 </div>
                 <div class="mb-3">
                     <label class="form-label">HR Name</label>
-                    <input type="text" class="form-control" placeholder="Doe" v-model="company.hrName">
+                    <input type="text" class="form-control" placeholder="HR name" v-model="company.hrName">
                 </div>
                 <div class="mb-3">
                     <label class="form-label">HR Contact</label>
-                    <input type="text" class="form-control" placeholder="example@gmail.com" v-model="company.hrContact">
+                    <input type="text" class="form-control" placeholder="HR contact" v-model="company.hrContact">
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Address</label>

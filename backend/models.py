@@ -60,7 +60,10 @@ class PlacementDrive(db.Model):
     eligible_branches = db.Column(db.String(200)) 
     min_cgpa = db.Column(db.Float, default=0.0)
     eligible_year = db.Column(db.Integer, nullable=False)
-    
+    locations = db.Column(db.String(200), nullable=False)
+    job_type = db.Column(db.String(50), nullable=False)
+    ctc = db.Column(db.Float, nullable=False)
+
     application_deadline = db.Column(db.DateTime, nullable=False)
     
     status = db.Column(db.String(50), default='Pending')

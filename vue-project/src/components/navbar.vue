@@ -18,7 +18,7 @@
           <li class="nav-item" v-if="!isLoggedIn"><router-link class="btn btn-success ms-2"
               to="/register">Register</router-link></li>
           <li class="nav-item" v-if="isLoggedIn"><router-link class="btn btn-success ms-2"
-              to="/{{ role }}/dashboard">Dashboard</router-link></li>
+              :to="`/${ role }/dashboard`">Dashboard</router-link></li>
           <li class="nav-item" v-if="isLoggedIn"><button class="btn btn-danger ms-2"
               v-on:click="logout">Logout</button></li>
         </ul>

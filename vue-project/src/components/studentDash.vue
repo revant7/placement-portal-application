@@ -179,3 +179,27 @@
         </div>
     </div>
 </template>
+
+<script setup>
+import { onMounted, ref } from 'vue'
+const data = ref({});
+const api = "http://localhost:5000"
+async function fetch_data() {
+    let response = await fetch(api + '/student/dashboard', {
+        method: "GET",
+        credentials: "include",
+        headers: {
+            "x-api-key": "iitm-placement-portal-project"
+        },
+    })
+    data.value = await response.json()
+    console.log(data)
+    
+}
+
+onMounted(() => {
+    fetch_data();
+})
+
+
+</script>

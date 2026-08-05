@@ -5,11 +5,11 @@
             <form>
                 <div class="mb-3">
                     <label class="form-label">Email</label>
-                    <input type="email" class="form-control" placeholder="example@gmail.com" v-model="form.email">
+                    <input type="email" class="form-control" placeholder="name@example.com" v-model="form.email">
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Password</label>
-                    <input type="password" class="form-control" placeholder="Create a password" v-model="form.password">
+                    <input type="password" class="form-control" placeholder="Enter a password" v-model="form.password">
                 </div>
                 <div class="mb-3">
                     <select class="form-select" v-model="form.role">
@@ -77,11 +77,10 @@ function nextStep() {
     step.value = 2
 }
 async function registerUser() {
-    console.log(JSON.parse(JSON.stringify(form)))
     const data = new FormData()
     data.append("data", JSON.stringify(form))
     if (form.role === "student"){
-        data.append("resume", form.student.resume)
+        data.append("resume", form.student.resume)   
     }
     
     let response = await fetch(api + '/register', {

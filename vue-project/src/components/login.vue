@@ -1,15 +1,15 @@
 <template>
-    <div class="container d-flex justify-content-center align-items-center vh-100">
+    <div class="container d-flex justify-content-center py-5">
         <div class="card shadow p-4" style="width: 350px;">
             <h3 class="text-center mb-3">Login</h3>
             <form>
                 <div class="mb-3">
                     <label class="form-label">Email</label>
-                    <input type="email" class="form-control" placeholder="Enter Email" v-model="form.email">
+                    <input type="email" class="form-control" placeholder="name@example.com" v-model="form.email">
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Password</label>
-                    <input type="password" class="form-control" placeholder="Enter Password" v-model="form.password">
+                    <input type="password" class="form-control" placeholder="Enter password" v-model="form.password">
                 </div>
                 <button class="btn btn-primary w-100" type="button" v-on:click="loginUser">Login</button>
             </form>

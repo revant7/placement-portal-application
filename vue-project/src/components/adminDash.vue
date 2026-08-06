@@ -144,9 +144,6 @@
                             </table>
                         </div>
                     </div>
-                    <div class="card-footer bg-white text-center py-2">
-                        <a href="#" class="text-decoration-none text-sm fw-medium">View All Pending Requests</a>
-                    </div>
                 </div>
             </div>
 
@@ -166,21 +163,26 @@
                         </div>
                         <h6 class="fw-bold mb-3">Quick Links</h6>
                         <div class="d-grid gap-2">
-                            <button
+                            <router-link :to="{ name: 'admin_students' }"
                                 class="btn btn-light text-start border d-flex justify-content-between align-items-center">
                                 <span>👥 Manage Students</span>
                                 <span class="text-muted">➔</span>
-                            </button>
-                            <button
+                            </router-link>
+                            <router-link :to="{ name: 'admin_companies' }"
                                 class="btn btn-light text-start border d-flex justify-content-between align-items-center">
                                 <span>🏢 Manage Companies</span>
                                 <span class="text-muted">➔</span>
-                            </button>
-                            <button
+                            </router-link>
+                            <router-link :to="{ name: 'admin_drives' }"
                                 class="btn btn-light text-start border d-flex justify-content-between align-items-center">
                                 <span>💼 All Placement Drives</span>
                                 <span class="text-muted">➔</span>
-                            </button>
+                            </router-link>
+                            <router-link :to="{ name: 'admin_applications' }"
+                                class="btn btn-light text-start border d-flex justify-content-between align-items-center">
+                                <span>💼 All Applications</span>
+                                <span class="text-muted">➔</span>
+                            </router-link>
                         </div>
                     </div>
                 </div>

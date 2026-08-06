@@ -2,6 +2,7 @@ from datetime import date, datetime
 
 import json
 import os
+import re
 import traceback
 
 from flask import Flask, jsonify, request, send_from_directory, session
@@ -35,6 +36,65 @@ def parse_date(value):
     if isinstance(value, date):
         return value
     return datetime.strptime(value[:10], "%Y-%m-%d").date()
+
+
+def normalize_text(value):
+    return str(value or "").strip().lower()
+
+
+def split_csv(value):
+    return [normalize_text(item) for item in str(value or "").split(",") if item.strip()]
+
+
+def compact_text(value):
+    return re.sub(r"[^a-z0-9]", "", normalize_text(value))
+
+
+def branch_matches(student_branch, eligible_branch):
+    student_value = compact_text(student_branch)
+    eligible_value = compact_text(eligible_branch)
+    return student_value == eligible_value or student_value in eligible_value or eligible_value in student_value
+
+
+def student_graduation_year(student_profile):
+    if not student_profile.graduation_year:
+        return None
+    return student_profile.graduation_year.year
+
+
+def isoformat_or_none(value):
+    return value.isoformat() if value else None
+
+
+def drive_eligibility(student_profile, drive):
+    reasons = []
+    eligible_branches = split_csv(drive.eligible_branches)
+    student_branch = normalize_text(student_profile.branch)
+    accepts_all_branches = any(branch in ("all", "*", "any") for branch in eligible_branches)
+
+    if eligible_branches and not accepts_all_branches and not any(branch_matches(student_branch, branch) for branch in eligible_branches):
+        reasons.append("Branch not eligible")
+
+    graduation_year = student_graduation_year(student_profile)
+    if drive.eligible_year and graduation_year != int(drive.eligible_year):
+        reasons.append("Graduation batch not eligible")
+
+    if drive.min_cgpa is not None and float(student_profile.cgpa or 0) < float(drive.min_cgpa):
+        reasons.append("CGPA below requirement")
+
+    if drive.application_deadline and drive.application_deadline < datetime.utcnow():
+        reasons.append("Application deadline closed")
+
+    return {
+        "isEligible": len(reasons) == 0,
+        "reasons": reasons,
+        "criteria": {
+            "branches": drive.eligible_branches,
+            "graduationYear": drive.eligible_year,
+            "minCgpa": drive.min_cgpa,
+            "deadline": isoformat_or_none(drive.application_deadline)
+        }
+    }
 
 def create_app():
     app = Flask(__name__)
@@ -265,7 +325,8 @@ def company_profile():
             "hrContact": company_profile.hr_contact,
             "description": company_profile.description,
             "website": company_profile.website,
-            "address": company_profile.address
+            "address": company_profile.address,
+            "approvalStatus": company_profile.approval_status
         }
         return {"type":"success", "message":"Company dashboard data retrieved.", "profile": profile_data}, 200
     elif request.method == "POST":
@@ -284,7 +345,7 @@ def company_profile():
         return {"type":"success", "message":"Company profile deleted successfully."}, 200
 
 
-@app.route("/student/dashboard", methods=["GET", "POST"])
+@app.route("/student/dashboard", methods=["GET", "POST", "DELETE"])
 def student_dashboard():
     if "user_id" not in session or session.get("role") != "student":
         return {"type":"error", "message":"Unauthorized access."}, 401
@@ -296,20 +357,27 @@ def student_dashboard():
     if request.method == "GET":
         applications = Application.query.filter_by(student_id=student_profile.id).all()
         applications_data = []
+        applied_drive_ids = set()
         for application in applications:
             drive = PlacementDrive.query.get(application.drive_id)
+            if not drive:
+                continue
+            applied_drive_ids.add(drive.id)
             application_data = {
                 "id": application.id,
+                "driveId": drive.id,
                 "companyName": drive.company.company_name,
                 "jobTitle": drive.job_title,
                 "status": application.status,
-                "appliedAt": application.applied_at.isoformat()
+                "appliedAt": isoformat_or_none(application.application_date)
             }
             applications_data.append(application_data)
         
         drives = PlacementDrive.query.all()
         drives_data = []
         for drive in drives:
+            eligibility = drive_eligibility(student_profile, drive)
+            already_applied = drive.id in applied_drive_ids
             drive_data = {
                 "id": drive.id,
                 "companyName": drive.company.company_name,
@@ -321,11 +389,24 @@ def student_dashboard():
                 "locations": drive.locations,
                 "jobType": drive.job_type,
                 "ctc": drive.ctc,
-                "applicationDeadline": drive.application_deadline.isoformat(),
-                "status": drive.status
+                "applicationDeadline": isoformat_or_none(drive.application_deadline),
+                "status": drive.status,
+                "eligibility": eligibility,
+                "isEligible": eligibility["isEligible"],
+                "eligibilityReasons": eligibility["reasons"],
+                "alreadyApplied": already_applied,
+                "canApply": eligibility["isEligible"] and not already_applied
             }
             drives_data.append(drive_data)
-        return jsonify({"type":"success", "message":"Student dashboard data retrieved.", "applications": applications_data, "drives": drives_data}), 200
+        student_data = {
+            "firstName": student_profile.first_name,
+            "lastName": student_profile.last_name,
+            "branch": student_profile.branch,
+            "cgpa": student_profile.cgpa,
+            "graduationYear": student_graduation_year(student_profile),
+            "course": student_profile.course
+        }
+        return jsonify({"type":"success", "message":"Student dashboard data retrieved.", "student": student_data, "applications": applications_data, "drives": drives_data}), 200
 
     elif request.method == "POST":
         data = request.get_json()
@@ -333,6 +414,12 @@ def student_dashboard():
         drive = PlacementDrive.query.get(drive_id)
         if not drive:
             return {"type":"error", "message":"Placement drive not found."}, 404
+        existing_application = Application.query.filter_by(student_id=student_profile.id, drive_id=drive.id).first()
+        if existing_application:
+            return {"type":"error", "message":"You have already applied to this drive."}, 409
+        eligibility = drive_eligibility(student_profile, drive)
+        if not eligibility["isEligible"]:
+            return {"type":"error", "message":"You are not eligible for this drive.", "reasons": eligibility["reasons"]}, 403
         application = Application(student_id=student_profile.id, drive_id=drive.id)
         db.session.add(application)
         db.session.commit()
@@ -341,7 +428,7 @@ def student_dashboard():
     elif request.method == "DELETE":
         data = request.get_json()
         application_id = data.get("applicationId")
-        application = Application.query.get(application_id)
+        application = Application.query.filter_by(id=application_id, student_id=student_profile.id).first()
         if not application:
             return {"type":"error", "message":"Application not found."}, 404
         db.session.delete(application)
@@ -377,7 +464,11 @@ def company_dashboard():
                 "applications": len(drive.applications),
             }
             drives_data.append(drive_data)
-        return {"type":"success", "message":"Company dashboard data retrieved.", "drives": drives_data}, 200
+        company_data = {
+            "companyName": company_profile.company_name,
+            "approvalStatus": company_profile.approval_status
+        }
+        return {"type":"success", "message":"Company dashboard data retrieved.", "company": company_data, "drives": drives_data}, 200
     
 
 
@@ -389,6 +480,8 @@ def company_create_drive():
     company_profile = CompanyProfile.query.filter_by(user_id=user_id).first()
     if not company_profile:
         return {"type":"error", "message":"Company profile not found."}, 404
+    if company_profile.approval_status != "Approved":
+        return {"type":"error", "message":"Company profile is not approved yet."}, 403
 
     if request.method == "POST":
         try:
@@ -413,7 +506,7 @@ def company_create_drive():
             return {"Error":"Error"}, 400 
 
 
-@app.route("/company/review-drive/<int:drive_id>", methods=["GET"])
+@app.route("/company/review-drive/<int:drive_id>", methods=["GET", "POST", "PATCH"])
 def company_review_drive(drive_id):
     if "user_id" not in session or session.get("role") != "company":
         return {"type":"error", "message":"Unauthorized access."}, 401
@@ -425,6 +518,20 @@ def company_review_drive(drive_id):
     drive = PlacementDrive.query.filter_by(id=drive_id, company_id=company_profile.id).first()
     if not drive:
         return {"type":"error", "message":"Placement drive not found."}, 404
+    if request.method in ["POST", "PATCH"]:
+        data = request.get_json()
+        application_id = data.get("applicationId")
+        status = data.get("status")
+        allowed_status = ["Applied", "Shortlisted", "Selected", "Rejected"]
+        if status not in allowed_status:
+            return {"type":"error", "message":"Invalid application status."}, 400
+        application = Application.query.filter_by(id=application_id, drive_id=drive.id).first()
+        if not application:
+            return {"type":"error", "message":"Application not found."}, 404
+        application.status = status
+        db.session.commit()
+        return {"type":"success", "message":"Application status updated successfully."}, 200
+
     applications = Application.query.filter_by(drive_id=drive.id).all()
     applications_data = []
     for application in applications:
@@ -435,16 +542,17 @@ def company_review_drive(drive_id):
             "lastName": student.last_name,
             "email": user.email,
             "branch": student.branch,
-            "year": student.graduation_year.isoformat(),
+            "year": student_graduation_year(student),
             "cgpa": student.cgpa,
-            "resumeFilePath": student.resume_file_path
+            "resumeFilePath": student.resume_file_path,
+            "resumeUrl": f"/company/review-drive/{drive.id}/resume/{application.id}" if student.resume_file_path else None
         }
 
         application_data = {
             "id": application.id,
             "student": student_data,
             "status": application.status,
-            "appliedAt": application.applied_at.isoformat()
+            "appliedAt": isoformat_or_none(application.application_date)
         }
         applications_data.append(application_data)
     drive_data = {
@@ -464,6 +572,125 @@ def company_review_drive(drive_id):
     }
 
     return {"type":"success", "message":"Placement drive data retrieved.", "drive": drive_data}, 200
+
+
+@app.route("/company/review-drive/<int:drive_id>/resume/<int:application_id>", methods=["GET"])
+def company_applicant_resume(drive_id, application_id):
+    if "user_id" not in session or session.get("role") != "company":
+        return {"type":"error", "message":"Unauthorized access."}, 401
+    user_id = session["user_id"]
+    company_profile = CompanyProfile.query.filter_by(user_id=user_id).first()
+    if not company_profile:
+        return {"type":"error", "message":"Company profile not found."}, 404
+    drive = PlacementDrive.query.filter_by(id=drive_id, company_id=company_profile.id).first()
+    if not drive:
+        return {"type":"error", "message":"Placement drive not found."}, 404
+    application = Application.query.filter_by(id=application_id, drive_id=drive.id).first()
+    if not application:
+        return {"type":"error", "message":"Application not found."}, 404
+    student = StudentProfile.query.get(application.student_id)
+    if not student or not student.resume_file_path:
+        return {"type":"error", "message":"Resume not found."}, 404
+    return send_from_directory(app.config["UPLOAD_FOLDER"], student.resume_file_path, as_attachment=True)
+
+
+@app.route("/admin/students", methods=["GET","POST","PATCH","DELETE"])
+def admin_students():
+    if "user_id" not in session or session.get("role") != "admin":
+        return {"type":"error", "message":"Unauthorized access."}, 401
+    if request.method == "GET":
+        students = StudentProfile.query.all()
+        students_data = []
+        for student in students:
+            user = User.query.get(student.user_id)
+            student_data = {
+                "id": student.id,
+                "firstName": student.first_name,
+                "lastName": student.last_name,
+                "email": user.email,
+                "branch": student.branch,
+                "year": student_graduation_year(student),
+                "cgpa": student.cgpa,
+                "course": student.course,
+                "graduationYear": student.graduation_year.isoformat() if student.graduation_year else None,
+            }
+            students_data.append(student_data)
+    return {"type":"success", "message":"Student data retrieved.", "students": students_data}, 200
+
+
+@app.route("/admin/companies", methods=["GET", "POST", "PATCH", "DELETE"])
+def admin_companies():
+    if "user_id" not in session or session.get("role") != "admin":
+        return {"type":"error", "message":"Unauthorized access."}, 401
+    if request.method == "GET":
+        companies = CompanyProfile.query.all()
+        companies_data = []
+        for company in companies:
+            user = User.query.get(company.user_id)
+            company_data = {
+                "id": company.id,
+                "companyName": company.company_name,
+                "email": user.email,
+                "hrName": company.hr_name,
+                "hrContact": company.hr_contact,
+                "description": company.description,
+                "website": company.website,
+                "address": company.address,
+                "approvalStatus": company.approval_status
+            }
+            companies_data.append(company_data)
+    return {"type":"success", "message":"Company data retrieved.", "companies": companies_data}, 200
+
+
+@app.route("/admin/drives", methods=["GET","POST","PATCH","DELETE"])
+def admin_drives():
+    if "user_id" not in session or session.get("role") != "admin":
+        return {"type":"error", "message":"Unauthorized access."}, 401
+    if request.method == "GET":
+        drives = PlacementDrive.query.all()
+        drives_data = []
+        for drive in drives:
+            company = CompanyProfile.query.get(drive.company_id)
+            drive_data = {
+                "id": drive.id,
+                "companyName": company.company_name if company else None,
+                "jobTitle": drive.job_title,
+                "jobDescription": drive.job_description,
+                "eligibleBranches": drive.eligible_branches,
+                "minCgpa": drive.min_cgpa,
+                "eligibleYear": drive.eligible_year,
+                "locations": drive.locations,
+                "jobType": drive.job_type,
+                "ctc": drive.ctc,
+                "applicationDeadline": isoformat_or_none(drive.application_deadline),
+                "status": drive.status,
+                "createdAt": isoformat_or_none(drive.created_at)
+            }
+            drives_data.append(drive_data)
+    return {"type":"success", "message":"Placement drives data retrieved.", "drives": drives_data}, 200
+
+@app.route("/admin/applications", methods=["GET","POST","PATCH","DELETE"])
+def admin_applications():
+    if "user_id" not in session or session.get("role") != "admin":
+        return {"type":"error", "message":"Unauthorized access."}, 401
+    if request.method == "GET":
+        applications = Application.query.all()
+        applications_data = []
+        for application in applications:
+            student = StudentProfile.query.get(application.student_id)
+            company = PlacementDrive.query.get(application.drive_id).company
+            application_data = {
+                "id": application.id,
+                "studentName": f"{student.first_name} {student.last_name}" if student else None,
+                "studentId": student.id if student else None,
+                "companyName": company.company_name if company else None,
+                "jobTitle": PlacementDrive.query.get(application.drive_id).job_title if PlacementDrive.query.get(application.drive_id) else None,
+                "status": application.status,
+                "appliedAt": isoformat_or_none(application.application_date)
+            }
+            applications_data.append(application_data)
+    return {"type":"success", "message":"Applications data retrieved.", "applications": applications_data}, 200
+
 
 if __name__ == "__main__":
     app.run(debug=True)

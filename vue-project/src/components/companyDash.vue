@@ -2,12 +2,18 @@
     <div class="container my-4" id="company-dashboard-view">
         <div class="d-flex justify-content-between align-items-center mb-4">
             <div>
-                <h2 class="h3 mb-1 text-gray-800 fw-bold">Welcome back, TechNova!</h2>
+                <h2 class="h3 mb-1 text-gray-800 fw-bold">Welcome back, {{ company.companyName || 'Company' }}!</h2>
                 <p class="text-muted mb-0">Here is what's happening with your placement drives today.</p>
+                <span class="badge mt-2" :class="company.approvalStatus === 'Approved' ? 'bg-success' : 'bg-warning text-dark'">
+                    {{ company.approvalStatus || 'Pending' }}
+                </span>
             </div>
-            <router-link :to="{ name: 'company_create_drive' }"><button class="btn btn-primary shadow-sm">
+            <router-link v-if="company.approvalStatus === 'Approved'" :to="{ name: 'company_create_drive' }"><button class="btn btn-primary shadow-sm">
                     + Create New Drive
                 </button></router-link>
+            <button v-else class="btn btn-primary shadow-sm" disabled>
+                + Create New Drive
+            </button>
         </div>
         <div class="row g-4 mb-4">
             <div class="col-xl-3 col-md-6">
@@ -128,6 +134,7 @@
 import { ref, onMounted, computed } from 'vue';
 import { api } from '@/auth';
 const drives = ref([])
+const company = ref({})
 
 async function loadDrives() {
     const response = await fetch(api + '/company/dashboard', {
@@ -136,6 +143,7 @@ async function loadDrives() {
     })
     const fetched_data = await response.json()
     if (response.ok) {
+        company.value = fetched_data.company;
         drives.value = fetched_data.drives;
     }
     console.log(drives.value)

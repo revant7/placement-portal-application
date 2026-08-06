@@ -15,6 +15,12 @@
 
         <div class="row justify-content-center">
             <div class="col-lg-10">
+                <div v-if="approvalStatus && approvalStatus !== 'Approved'" class="alert alert-warning">
+                    Your company profile is {{ approvalStatus }}. You can create placement drives after admin approval.
+                </div>
+                <div v-if="message" class="alert" :class="messageType === 'error' ? 'alert-danger' : 'alert-success'">
+                    {{ message }}
+                </div>
                 <div class="card shadow-sm border-0">
                     <div class="card-body p-5">
                         <form>
@@ -105,8 +111,11 @@
                             <hr class="my-4">
 
                             <div class="d-flex justify-content-end gap-2">
-                                <button type="button" class="btn btn-light border px-4">Cancel</button>
-                                <button type="submit" v-on:click.prevent="submitDrive" class="btn btn-primary px-4">Submit for Approval</button>
+                                <router-link :to="{ name: 'company_dashboard' }">
+                                    <button type="button" class="btn btn-light border px-4">Cancel</button>
+                                </router-link>
+                                <button type="submit" v-on:click.prevent="submitDrive" class="btn btn-primary px-4"
+                                    :disabled="approvalStatus !== 'Approved'">Submit for Approval</button>
                             </div>
                         </form>
                     </div>
@@ -119,6 +128,9 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue';
 import { api } from '@/auth';
+const approvalStatus = ref("")
+const message = ref("")
+const messageType = ref("success")
 const data = reactive({
     jobTitle: "",
     jobDescription: "",
@@ -130,6 +142,20 @@ const data = reactive({
     minimumCgpa: "",
     applicationDeadline: "",
 });
+
+async function checkCompanyApproval() {
+    const response = await fetch(api + '/company/profile', {
+        method: 'GET',
+        credentials: 'include',
+    })
+    const fetched_data = await response.json()
+    if (response.ok) {
+        approvalStatus.value = fetched_data.profile.approvalStatus
+    } else {
+        message.value = fetched_data.message
+        messageType.value = "error"
+    }
+}
 
 async function submitDrive() {
     const response = await fetch(api + '/company/create-drive',
@@ -145,11 +171,18 @@ async function submitDrive() {
     console.log(data)
     const fetched_data = await response.json()
     if (response.ok) {
-        data.value = fetched_data
+        message.value = fetched_data.message
+        messageType.value = "success"
         console.log(fetched_data)
     } else {
+        message.value = fetched_data.message || "Placement drive could not be created."
+        messageType.value = "error"
         console.log(fetched_data)
     }
 }
+
+onMounted(() => {
+    checkCompanyApproval()
+})
 
 </script>   

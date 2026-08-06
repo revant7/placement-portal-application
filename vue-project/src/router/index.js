@@ -10,6 +10,10 @@ import companyProfile from "@/components/companyProfile.vue"
 import adminDash from "@/components/adminDash.vue"
 import CreateDrive from "@/components/createDrive.vue";
 import ReviewDrive from "@/components/reviewDrive.vue";
+import AdmMgStud from "@/components/admMgStud.vue";
+import AdmMgComp from "@/components/admMgComp.vue";
+import AdmMgDrives from "@/components/admMgDrives.vue";
+import AdmMgAps from "@/components/admMgAps.vue";
 
 const routes = [
     {
@@ -77,9 +81,38 @@ const routes = [
         ]
     },
     {
-        path:'/admin/dashboard',
-        name:'admin_dashboard',
-        component: adminDash
+        path:'/admin',
+        meta: {
+            requiresAuth: true,
+            role: 'admin'
+        },
+        children: [
+            {
+                path: 'dashboard',
+                name:'admin_dashboard',
+                component: adminDash
+            },
+            {
+                path: 'students',
+                name: 'admin_students',
+                component: AdmMgStud
+            },
+            {
+                path: 'companies',
+                name: 'admin_companies',
+                component: AdmMgComp
+            },
+            {
+                path: 'drives',
+                name: 'admin_drives',
+                component: AdmMgDrives
+            },
+            {
+                path: 'applications',
+                name: 'admin_applications',
+                component: AdmMgAps
+            },
+        ]
     },
 ]
 

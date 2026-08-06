@@ -2,91 +2,74 @@
     <div class="container my-4" id="student-dashboard-view">
         <div class="d-flex justify-content-between align-items-center mb-4">
             <div>
-                <h2 class="h3 mb-1 text-gray-800 fw-bold">Welcome back, Rahul!</h2>
-                <p class="text-muted mb-0">Here is the status of your campus placement journey.</p>
+                <h2 class="h3 mb-1 text-gray-800 fw-bold">Welcome back, {{ studentName }}</h2>
+                <p class="text-muted mb-0">
+                    {{ studentSummary }}
+                </p>
             </div>
-            <button class="btn btn-primary shadow-sm">
+            <button class="btn btn-primary shadow-sm" type="button" @click="scrollToDrives">
                 Browse Drives
             </button>
+        </div>
+
+        <div v-if="message" class="alert" :class="messageType === 'error' ? 'alert-danger' : 'alert-success'">
+            {{ message }}
+        </div>
+        <div v-if="errorMessage" class="alert alert-danger">
+            {{ errorMessage }}
         </div>
 
         <div class="row g-4 mb-4">
             <div class="col-xl-3 col-md-6">
                 <div class="card shadow-sm border-0 dashboard-stat-card py-2">
                     <div class="card-body">
-                        <div class="row align-items-center">
-                            <div class="col">
-                                <div class="text-xs fw-bold text-primary text-uppercase mb-1">Total Applied</div>
-                                <div class="h3 mb-0 fw-bold text-dark">8</div>
-                            </div>
-                            <div class="col-auto">
-                                <span class="fs-2 text-muted opacity-50">📤</span>
-                            </div>
-                        </div>
+                        <div class="text-xs fw-bold text-primary text-uppercase mb-1">Total Applied</div>
+                        <div class="h3 mb-0 fw-bold text-dark">{{ applications.length }}</div>
                     </div>
                 </div>
             </div>
-
             <div class="col-xl-3 col-md-6">
                 <div class="card shadow-sm border-0 dashboard-stat-card border-left-warning py-2">
                     <div class="card-body">
-                        <div class="row align-items-center">
-                            <div class="col">
-                                <div class="text-xs fw-bold text-warning text-uppercase mb-1">Shortlisted</div>
-                                <div class="h3 mb-0 fw-bold text-dark">3</div>
-                            </div>
-                            <div class="col-auto">
-                                <span class="fs-2 text-muted opacity-50">⏳</span>
-                            </div>
-                        </div>
+                        <div class="text-xs fw-bold text-warning text-uppercase mb-1">Shortlisted</div>
+                        <div class="h3 mb-0 fw-bold text-dark">{{ statusCount('Shortlisted') }}</div>
                     </div>
                 </div>
             </div>
-
             <div class="col-xl-3 col-md-6">
                 <div class="card shadow-sm border-0 dashboard-stat-card border-left-success py-2">
                     <div class="card-body">
-                        <div class="row align-items-center">
-                            <div class="col">
-                                <div class="text-xs fw-bold text-success text-uppercase mb-1">Offers Received</div>
-                                <div class="h3 mb-0 fw-bold text-dark">1</div>
-                            </div>
-                            <div class="col-auto">
-                                <span class="fs-2 text-muted opacity-50">🎉</span>
-                            </div>
-                        </div>
+                        <div class="text-xs fw-bold text-success text-uppercase mb-1">Offers Received</div>
+                        <div class="h3 mb-0 fw-bold text-dark">{{ selectedCount }}</div>
                     </div>
                 </div>
             </div>
-
             <div class="col-xl-3 col-md-6">
-                <div class="card shadow-sm border-0 dashboard-stat-card border-left-purple py-2">
+                <div class="card shadow-sm border-0 dashboard-stat-card border-left-info py-2">
                     <div class="card-body">
-                        <div class="row align-items-center">
-                            <div class="col">
-                                <div class="text-xs fw-bold text-purple text-uppercase mb-1" style="color: #6f42c1;">
-                                    Open Drives</div>
-                                <div class="h3 mb-0 fw-bold text-dark">5</div>
-                            </div>
-                            <div class="col-auto">
-                                <span class="fs-2 text-muted opacity-50">📢</span>
-                            </div>
-                        </div>
+                        <div class="text-xs fw-bold text-info text-uppercase mb-1">Eligible Drives</div>
+                        <div class="h3 mb-0 fw-bold text-dark">{{ eligibleDriveCount }}</div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <div class="row g-4">
+        <div v-if="loading" class="text-muted">
+            Loading dashboard...
+        </div>
+
+        <div v-else class="row g-4">
             <div class="col-lg-8">
                 <div class="card shadow-sm border-0 mb-4 h-100">
-                    <div
-                        class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
                         <h5 class="mb-0 fw-bold">My Applications</h5>
-                        <a href="#" class="text-decoration-none text-sm">View History</a>
+                        <span class="badge bg-light text-dark border">{{ applications.length }} total</span>
                     </div>
                     <div class="card-body p-0">
-                        <div class="table-responsive">
+                        <div v-if="applications.length === 0" class="p-4 text-muted">
+                            No applications submitted yet.
+                        </div>
+                        <div v-else class="table-responsive">
                             <table class="table table-hover align-middle mb-0">
                                 <thead class="table-light">
                                     <tr>
@@ -97,49 +80,21 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr>
+                                    <tr v-for="application in applications" :key="application.id">
                                         <td class="ps-4">
-                                            <div class="fw-bold">TechNova Solutions</div>
-                                            <div class="text-muted small">Software Development Engineer</div>
+                                            <div class="fw-bold">{{ application.companyName }}</div>
+                                            <div class="text-muted small">{{ application.jobTitle }}</div>
                                         </td>
-                                        <td>12 Aug 2026</td>
-                                        <td><span class="badge rounded-pill bg-warning text-dark">Shortlisted</span>
+                                        <td>{{ formatDate(application.appliedAt) }}</td>
+                                        <td>
+                                            <span class="badge rounded-pill" :class="statusClass(application.status)">
+                                                {{ application.status }}
+                                            </span>
                                         </td>
                                         <td class="text-end pe-4">
-                                            <button class="btn btn-sm btn-outline-secondary">Details</button>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td class="ps-4">
-                                            <div class="fw-bold">Global Finance Inc.</div>
-                                            <div class="text-muted small">Data Analyst</div>
-                                        </td>
-                                        <td>10 Aug 2026</td>
-                                        <td><span class="badge rounded-pill bg-info text-dark">Applied</span></td>
-                                        <td class="text-end pe-4">
-                                            <button class="btn btn-sm btn-outline-secondary">Details</button>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td class="ps-4">
-                                            <div class="fw-bold">Alpha Systems</div>
-                                            <div class="text-muted small">Frontend Developer</div>
-                                        </td>
-                                        <td>05 Aug 2026</td>
-                                        <td><span class="badge rounded-pill bg-danger">Rejected</span></td>
-                                        <td class="text-end pe-4">
-                                            <button class="btn btn-sm btn-outline-secondary">Details</button>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td class="ps-4">
-                                            <div class="fw-bold">Innovatech</div>
-                                            <div class="text-muted small">SDE - 1</div>
-                                        </td>
-                                        <td>28 Jul 2026</td>
-                                        <td><span class="badge rounded-pill bg-success">Selected</span></td>
-                                        <td class="text-end pe-4">
-                                            <button class="btn btn-sm btn-success">View Offer</button>
+                                            <button class="btn btn-sm btn-outline-danger" type="button" @click="withdrawApplication(application.id)">
+                                                Withdraw
+                                            </button>
                                         </td>
                                     </tr>
                                 </tbody>
@@ -149,28 +104,45 @@
                 </div>
             </div>
 
-            <div class="col-lg-4">
+            <div class="col-lg-4" id="available-drives">
                 <div class="card shadow-sm border-0 mb-4 h-100">
                     <div class="card-header bg-white border-bottom py-3">
-                        <h5 class="mb-0 fw-bold">Eligible Drives</h5>
+                        <h5 class="mb-0 fw-bold">Available Drives</h5>
                     </div>
                     <div class="card-body p-0">
-                        <div class="list-group list-group-flush">
-                            <div class="list-group-item p-3">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <h6 class="mb-0 fw-bold">CloudOps Engineer</h6>
-                                    <span class="badge bg-danger">Closes in 2d</span>
+                        <div v-if="drives.length === 0" class="p-4 text-muted">
+                            No placement drives are available.
+                        </div>
+                        <div v-else class="list-group list-group-flush">
+                            <div v-for="drive in drives" :key="drive.id" class="list-group-item p-3">
+                                <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                    <div>
+                                        <h6 class="mb-1 fw-bold">{{ drive.jobTitle }}</h6>
+                                        <p class="text-muted small mb-0">{{ drive.companyName }}</p>
+                                    </div>
+                                    <span v-if="drive.alreadyApplied" class="badge bg-info text-dark">Applied</span>
+                                    <span v-else-if="drive.isEligible" class="badge bg-success">Eligible</span>
+                                    <span v-else class="badge bg-secondary">Not Eligible</span>
                                 </div>
-                                <p class="text-muted small mb-2">Amazon Web Services</p>
-                                <button class="btn btn-sm btn-primary w-100">Apply Now</button>
-                            </div>
-                            <div class="list-group-item p-3">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <h6 class="mb-0 fw-bold">Business Analyst</h6>
-                                    <span class="badge bg-secondary">Closes in 5d</span>
+
+                                <p class="small text-secondary mb-2">{{ drive.jobDescription }}</p>
+                                <div class="drive-meta small mb-2">
+                                    <span>Branch: {{ drive.eligibleBranches || 'All' }}</span>
+                                    <span>Batch: {{ drive.eligibleYear }}</span>
+                                    <span>Min CGPA: {{ drive.minCgpa ?? 0 }}</span>
+                                    <span>{{ drive.jobType }} | {{ drive.locations }}</span>
+                                    <span>CTC: {{ drive.ctc }} LPA</span>
+                                    <span>Deadline: {{ formatDate(drive.applicationDeadline) }}</span>
                                 </div>
-                                <p class="text-muted small mb-2">McKinsey & Co.</p>
-                                <button class="btn btn-sm btn-primary w-100">Apply Now</button>
+
+                                <div v-if="!drive.isEligible && drive.eligibilityReasons.length" class="small text-danger mb-2">
+                                    {{ drive.eligibilityReasons.join(', ') }}
+                                </div>
+
+                                <button class="btn btn-sm w-100" :class="drive.canApply ? 'btn-primary' : 'btn-outline-secondary'"
+                                    type="button" :disabled="!drive.canApply || applyingDriveId === drive.id" @click="applyToDrive(drive.id)">
+                                    {{ applyButtonText(drive) }}
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -181,25 +153,193 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
-const data = ref({});
-const api = "http://localhost:5000"
-async function fetch_data() {
-    let response = await fetch(api + '/student/dashboard', {
-        method: "GET",
-        credentials: "include",
-        headers: {
-            "x-api-key": "iitm-placement-portal-project"
-        },
-    })
-    data.value = await response.json()
-    console.log(data.value)
-    
+import { computed, onMounted, ref } from 'vue';
+import { api } from '@/auth';
+
+const student = ref(null);
+const applications = ref([]);
+const drives = ref([]);
+const loading = ref(true);
+const applyingDriveId = ref(null);
+const errorMessage = ref('');
+const message = ref('');
+const messageType = ref('success');
+
+const studentName = computed(() => {
+    if (!student.value) {
+        return 'Student';
+    }
+    return `${student.value.firstName || ''} ${student.value.lastName || ''}`.trim() || 'Student';
+});
+
+const studentSummary = computed(() => {
+    if (!student.value) {
+        return 'Here is the status of your campus placement journey.';
+    }
+    return `${student.value.branch} | Batch ${student.value.graduationYear} | CGPA ${student.value.cgpa}`;
+});
+
+const eligibleDriveCount = computed(() => drives.value.filter(drive => drive.isEligible && !drive.alreadyApplied).length);
+
+const selectedCount = computed(() => {
+    return applications.value.filter(application => ['Selected', 'Offered', 'Offer'].includes(application.status)).length;
+});
+
+function statusCount(status) {
+    return applications.value.filter(application => application.status === status).length;
+}
+
+function statusClass(status) {
+    if (status === 'Selected' || status === 'Offered') {
+        return 'bg-success';
+    }
+    if (status === 'Shortlisted') {
+        return 'bg-warning text-dark';
+    }
+    if (status === 'Rejected') {
+        return 'bg-danger';
+    }
+    return 'bg-info text-dark';
+}
+
+function formatDate(value) {
+    if (!value) {
+        return 'Not available';
+    }
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) {
+        return value;
+    }
+    return date.toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+    });
+}
+
+function applyButtonText(drive) {
+    if (applyingDriveId.value === drive.id) {
+        return 'Applying...';
+    }
+    if (drive.alreadyApplied) {
+        return 'Already Applied';
+    }
+    if (!drive.isEligible) {
+        return 'Not Eligible';
+    }
+    return 'Apply Now';
+}
+
+function showMessage(text, type = 'success') {
+    message.value = text;
+    messageType.value = type;
+}
+
+async function loadDashboard() {
+    loading.value = true;
+    errorMessage.value = '';
+    try {
+        const response = await fetch(api + '/student/dashboard', {
+            method: 'GET',
+            credentials: 'include'
+        });
+        const fetchedData = await response.json();
+        if (!response.ok) {
+            throw new Error(fetchedData.message || 'Unable to load student dashboard.');
+        }
+        student.value = fetchedData.student;
+        applications.value = fetchedData.applications || [];
+        drives.value = fetchedData.drives || [];
+    } catch (error) {
+        errorMessage.value = error.message || 'Unable to load student dashboard.';
+    } finally {
+        loading.value = false;
+    }
+}
+
+async function applyToDrive(driveId) {
+    applyingDriveId.value = driveId;
+    showMessage('');
+    try {
+        const response = await fetch(api + '/student/dashboard', {
+            method: 'POST',
+            credentials: 'include',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ driveId })
+        });
+        const result = await response.json();
+        if (!response.ok) {
+            const reasonText = result.reasons?.length ? ` ${result.reasons.join(', ')}` : '';
+            throw new Error((result.message || 'Unable to apply to this drive.') + reasonText);
+        }
+        showMessage(result.message);
+        await loadDashboard();
+    } catch (error) {
+        showMessage(error.message || 'Unable to apply to this drive.', 'error');
+    } finally {
+        applyingDriveId.value = null;
+    }
+}
+
+async function withdrawApplication(applicationId) {
+    showMessage('');
+    try {
+        const response = await fetch(api + '/student/dashboard', {
+            method: 'DELETE',
+            credentials: 'include',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ applicationId })
+        });
+        const result = await response.json();
+        if (!response.ok) {
+            throw new Error(result.message || 'Unable to withdraw application.');
+        }
+        showMessage(result.message);
+        await loadDashboard();
+    } catch (error) {
+        showMessage(error.message || 'Unable to withdraw application.', 'error');
+    }
+}
+
+function scrollToDrives() {
+    document.getElementById('available-drives')?.scrollIntoView({ behavior: 'smooth' });
 }
 
 onMounted(() => {
-    fetch_data();
-})
-
-
+    loadDashboard();
+});
 </script>
+
+<style scoped>
+.dashboard-stat-card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    border-left: 4px solid #0d6efd;
+}
+
+.dashboard-stat-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .15) !important;
+}
+
+.border-left-success {
+    border-left-color: #198754;
+}
+
+.border-left-warning {
+    border-left-color: #ffc107;
+}
+
+.border-left-info {
+    border-left-color: #0dcaf0;
+}
+
+.drive-meta {
+    display: grid;
+    gap: 0.25rem;
+    color: #495057;
+}
+</style>

@@ -6,7 +6,8 @@
                 <nav aria-label="breadcrumb">
                     <ol class="breadcrumb mb-0">
                         <li class="breadcrumb-item">
-                            <router-link :to="{ name: 'company_dashboard' }" class="text-decoration-none">Dashboard</router-link>
+                            <router-link :to="{ name: 'company_dashboard' }"
+                                class="text-decoration-none">Dashboard</router-link>
                         </li>
                         <li class="breadcrumb-item active" aria-current="page">{{ drive.title || 'Drive' }}</li>
                     </ol>
@@ -41,11 +42,13 @@
                             <span><span class="fw-semibold text-dark">Location:</span> {{ drive.locations }}</span>
                         </div>
                         <div class="d-flex flex-wrap gap-3 text-muted small mb-0">
-                            <span><span class="fw-semibold text-dark">Branches:</span> {{ drive.eligible_branches }}</span>
+                            <span><span class="fw-semibold text-dark">Branches:</span> {{ drive.eligible_branches
+                                }}</span>
                             <span class="opacity-25">|</span>
                             <span><span class="fw-semibold text-dark">Min CGPA:</span> {{ drive.min_cgpa }}</span>
                             <span class="opacity-25">|</span>
-                            <span><span class="fw-semibold text-dark">Deadline:</span> {{ formatDate(drive.application_deadline) }}</span>
+                            <span><span class="fw-semibold text-dark">Deadline:</span> {{
+                                formatDate(drive.application_deadline) }}</span>
                         </div>
                     </div>
                     <div class="col-md-4 text-md-end mt-3 mt-md-0">
@@ -66,7 +69,8 @@
             <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
                 <h5 class="mb-0 fw-bold">Student Applications</h5>
                 <div class="d-flex gap-2">
-                    <input type="text" class="form-control form-control-sm" placeholder="Search name..." style="width: 200px;" v-model="searchText">
+                    <input type="text" class="form-control form-control-sm" placeholder="Search name..."
+                        style="width: 200px;" v-model="searchText">
                     <select class="form-select form-select-sm" style="width: 150px;" v-model="statusFilter">
                         <option value="all">All Statuses</option>
                         <option value="Applied">Applied</option>
@@ -74,7 +78,8 @@
                         <option value="Selected">Selected</option>
                         <option value="Rejected">Rejected</option>
                     </select>
-                    <button class="btn btn-sm btn-outline-dark" type="button" v-on:click="exportApplications">Export CSV</button>
+                    <button class="btn btn-sm btn-outline-dark" type="button" v-on:click="exportApplications">Export
+                        CSV</button>
                 </div>
             </div>
 
@@ -90,7 +95,7 @@
                                 <th scope="col">Branch & Batch</th>
                                 <th scope="col">CGPA</th>
                                 <th scope="col">Applied On</th>
-                                <th scope="col">Resume</th>
+                                <th scope="col">Profile</th>
                                 <th scope="col">Current Status</th>
                                 <th scope="col" class="text-end pe-4">Update Status</th>
                             </tr>
@@ -101,7 +106,8 @@
                                     <div class="d-flex align-items-center">
                                         <div class="applicant-avatar me-3">{{ initials(application.student) }}</div>
                                         <div>
-                                            <div class="fw-bold">{{ application.student.firstName }} {{ application.student.lastName }}</div>
+                                            <div class="fw-bold">{{ application.student.firstName }} {{
+                                                application.student.lastName }}</div>
                                             <div class="text-muted small">{{ application.student.email }}</div>
                                         </div>
                                     </div>
@@ -111,8 +117,8 @@
                                 <td>{{ formatDate(application.appliedAt) }}</td>
                                 <td>
                                     <button class="btn btn-sm btn-light border text-primary" type="button"
-                                        :disabled="!application.student.resumeUrl" v-on:click="downloadResume(application)">
-                                        View
+                                        v-on:click="viewProfile(application)">
+                                        View Profile
                                     </button>
                                 </td>
                                 <td>
@@ -122,11 +128,14 @@
                                 </td>
                                 <td class="text-end pe-4">
                                     <div class="btn-group btn-group-sm">
-                                        <button class="btn btn-outline-success" type="button" :disabled="application.status === 'Shortlisted'"
+                                        <button class="btn btn-outline-success" type="button"
+                                            :disabled="application.status === 'Shortlisted'"
                                             v-on:click="updateStatus(application.id, 'Shortlisted')">Shortlist</button>
-                                        <button class="btn btn-outline-primary" type="button" :disabled="application.status === 'Selected'"
+                                        <button class="btn btn-outline-primary" type="button"
+                                            :disabled="application.status === 'Selected'"
                                             v-on:click="updateStatus(application.id, 'Selected')">Select</button>
-                                        <button class="btn btn-outline-danger" type="button" :disabled="application.status === 'Rejected'"
+                                        <button class="btn btn-outline-danger" type="button"
+                                            :disabled="application.status === 'Rejected'"
                                             v-on:click="updateStatus(application.id, 'Rejected')">Reject</button>
                                     </div>
                                 </td>
@@ -135,7 +144,15 @@
                     </table>
                 </div>
                 <div class="d-flex justify-content-between align-items-center p-3 border-top bg-light">
-                    <span class="small text-muted">Showing {{ filteredApplications.length }} of {{ applications.length }} entries</span>
+                    <span class="small text-muted">Showing {{ filteredApplications.length }} of {{ applications.length
+                        }} entries</span>
+                </div>
+            </div>
+            <div v-if="isViewProfile"
+                class="position-fixed top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-start modal-shell"
+                style="z-index: 1050;">
+                <div class="w-100 px-3 my-4" style="max-width: 760px;">
+                    <studActions :studentData="studentProfileData" :mode="'view'" @cancel="closeAction"></studActions>
                 </div>
             </div>
         </div>
@@ -150,6 +167,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { api } from '@/auth';
+import studActions from './studActions.vue';
 
 const props = defineProps({
     id: {
@@ -240,11 +258,18 @@ async function updateStatus(applicationId, status) {
         messageType.value = "error"
     }
 }
+const isViewProfile = ref(false);
+const studentProfileData = ref({});
 
-function downloadResume(application) {
-    if (application.student.resumeUrl) {
-        window.location.href = api + application.student.resumeUrl
+function viewProfile(application) {
+    if (application && application.student && application.student.id) {
+        studentProfileData.value = application.student;
+        isViewProfile.value = true;
     }
+}
+function closeAction() {
+    isViewProfile.value = false;
+    studentProfileData.value = {};
 }
 
 function exportApplications() {

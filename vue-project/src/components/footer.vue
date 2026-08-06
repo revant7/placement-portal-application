@@ -1,6 +1,5 @@
 <template>
-
-    <footer class="bg-dark text-light mt-5">
+    <footer class="bg-dark text-light mt-auto">
         <div class="container py-4">
             <div class="row">
                 <div class="col-md-4">
@@ -23,12 +22,10 @@
                         <button class="btn btn-primary">Subscribe</button>
                     </form>
                 </div>
-
             </div>
-
         </div>
         <div class="text-center py-3 bg-secondary">
-            <p>© 2026 PlacementPortal. All rights reserved.</p>
+            <p class="mb-0">© 2026 PlacementPortal. All rights reserved.</p>
         </div>
     </footer>
 </template>

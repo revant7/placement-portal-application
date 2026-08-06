@@ -283,7 +283,7 @@ function downloadResume() {
     if (!profile.value?.resumeFilePath) {
         return;
     }
-    window.location.href = api + '/student/profile/resume';
+    window.location.href = api + '/student/profile/resume/' + profile.value.id;
 }
 
 onMounted(() => {

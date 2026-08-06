@@ -38,6 +38,14 @@ def parse_date(value):
     return datetime.strptime(value[:10], "%Y-%m-%d").date()
 
 
+def parse_datetime(value):
+    if not value:
+        return None
+    if isinstance(value, datetime):
+        return value
+    return datetime.fromisoformat(value)
+
+
 def normalize_text(value):
     return str(value or "").strip().lower()
 
@@ -239,6 +247,7 @@ def student_profile():
         return {"type":"error", "message":"Student profile not found."}, 404
     if request.method == "GET":
         profile_data = {
+            "id": student_profile.id,
             "firstName": student_profile.first_name,
             "lastName": student_profile.last_name,
             "bio": student_profile.bio,
@@ -252,7 +261,7 @@ def student_profile():
             "dateOfBirth": student_profile.date_of_birth,
             "resumeFilePath": student_profile.resume_file_path,
             "profilePhotoPath": student_profile.profile_photo_path,
-            "profilePhotoUrl": f"/student/profile/photo/{student_profile.profile_photo_path}" if student_profile.profile_photo_path else None,
+            "profilePhotoUrl": f"/student/profile/photo/{student_profile.id}/{student_profile.profile_photo_path}" if student_profile.profile_photo_path else None,
             "email": student_profile.user.email
         }
         return {"type":"success", "message":"Student profile data retrieved.", "profile": profile_data}, 200
@@ -289,21 +298,21 @@ def student_profile():
         return {"type":"success", "message":"Student profile deleted successfully."}, 200
 
 
-@app.route("/student/profile/resume", methods=["GET"])
-def student_resume():
-    if "user_id" not in session or session.get("role") != "student":
+@app.route("/student/profile/resume/<int:student_id>", methods=["GET"])
+def student_resume(student_id):
+    if "user_id" not in session:
         return {"type":"error", "message":"Unauthorized access."}, 401
-    student_profile = StudentProfile.query.filter_by(user_id=session["user_id"]).first()
+    student_profile = StudentProfile.query.filter_by(id=student_id).first()
     if not student_profile or not student_profile.resume_file_path:
         return {"type":"error", "message":"Resume not found."}, 404
     return send_from_directory(app.config["UPLOAD_FOLDER"], student_profile.resume_file_path, as_attachment=True)
 
 
-@app.route("/student/profile/photo/<path:filename>", methods=["GET"])
-def student_profile_photo(filename):
-    if "user_id" not in session or session.get("role") != "student":
+@app.route("/student/profile/photo/<int:student_id>/<path:filename>", methods=["GET"])
+def student_profile_photo(student_id, filename):
+    if "user_id" not in session:
         return {"type":"error", "message":"Unauthorized access."}, 401
-    student_profile = StudentProfile.query.filter_by(user_id=session["user_id"]).first()
+    student_profile = StudentProfile.query.filter_by(id=student_id).first()
     if not student_profile or filename != student_profile.profile_photo_path:
         return {"type":"error", "message":"Profile photo not found."}, 404
     return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
@@ -538,14 +547,25 @@ def company_review_drive(drive_id):
         student = StudentProfile.query.get(application.student_id)
         user = User.query.get(student.user_id)
         student_data = {
+            "id": student.id,
+            "userId": student.user_id,
             "firstName": student.first_name,
             "lastName": student.last_name,
+            "phone": student.phone,
+            "dob": student.date_of_birth.isoformat() if student.date_of_birth else None,
+            "bio": student.bio,
+            "gender": student.gender,
+            "resume": student.resume_file_path,
+            "profilePhoto": student.profile_photo_path,
+            "address": student.address,
             "email": user.email,
+            "isActive": user.is_active,
+            "createdAt": isoformat_or_none(user.created_at),
             "branch": student.branch,
             "year": student_graduation_year(student),
             "cgpa": student.cgpa,
-            "resumeFilePath": student.resume_file_path,
-            "resumeUrl": f"/company/review-drive/{drive.id}/resume/{application.id}" if student.resume_file_path else None
+            "course": student.course,
+            "graduationYear": student.graduation_year.isoformat() if student.graduation_year else None,
         }
 
         application_data = {
@@ -605,9 +625,19 @@ def admin_students():
             user = User.query.get(student.user_id)
             student_data = {
                 "id": student.id,
+                "userId": student.user_id,
                 "firstName": student.first_name,
                 "lastName": student.last_name,
+                "phone": student.phone,
+                "dob": student.date_of_birth.isoformat() if student.date_of_birth else None,
+                "bio": student.bio,
+                "gender": student.gender,
+                "resume": student.resume_file_path,
+                "profilePhoto": student.profile_photo_path,
+                "address": student.address,
                 "email": user.email,
+                "isActive": user.is_active,
+                "createdAt": isoformat_or_none(user.created_at),
                 "branch": student.branch,
                 "year": student_graduation_year(student),
                 "cgpa": student.cgpa,
@@ -615,7 +645,37 @@ def admin_students():
                 "graduationYear": student.graduation_year.isoformat() if student.graduation_year else None,
             }
             students_data.append(student_data)
-    return {"type":"success", "message":"Student data retrieved.", "students": students_data}, 200
+        return {"type":"success", "message":"Student data retrieved.", "students": students_data}, 200
+    data = request.get_json() or {}
+    student = StudentProfile.query.get(data.get("id"))
+    if not student:
+        return {"type":"error", "message":"Student profile not found."}, 404
+    if request.method == "PATCH":
+        user = User.query.get(student.user_id)
+        if data.get("email") and user:
+            user.email = data.get("email")
+        if "isActive" in data and user:
+            user.is_active = bool(data.get("isActive"))
+        student.first_name = data.get("firstName", student.first_name)
+        student.last_name = data.get("lastName", student.last_name)
+        student.phone = data.get("phone", student.phone)
+        student.date_of_birth = parse_date(data.get("dob")) or student.date_of_birth
+        student.bio = data.get("bio", student.bio)
+        student.gender = data.get("gender", student.gender)
+        student.resume_file_path = data.get("resume", student.resume_file_path)
+        student.profile_photo_path = data.get("profilePhoto", student.profile_photo_path)
+        student.branch = data.get("branch", student.branch)
+        student.cgpa = data.get("cgpa", student.cgpa)
+        student.course = data.get("course", student.course)
+        student.graduation_year = parse_date(data.get("graduationYear")) or student.graduation_year
+        student.address = data.get("address", student.address)
+        db.session.commit()
+        return {"type":"success", "message":"Student updated successfully."}, 200
+    if request.method == "DELETE":
+        user = User.query.get(student.user_id)
+        db.session.delete(user or student)
+        db.session.commit()
+        return {"type":"success", "message":"Student deleted successfully."}, 200
 
 
 @app.route("/admin/companies", methods=["GET", "POST", "PATCH", "DELETE"])
@@ -629,8 +689,11 @@ def admin_companies():
             user = User.query.get(company.user_id)
             company_data = {
                 "id": company.id,
+                "userId": company.user_id,
                 "companyName": company.company_name,
                 "email": user.email,
+                "isActive": user.is_active,
+                "createdAt": isoformat_or_none(user.created_at),
                 "hrName": company.hr_name,
                 "hrContact": company.hr_contact,
                 "description": company.description,
@@ -639,7 +702,31 @@ def admin_companies():
                 "approvalStatus": company.approval_status
             }
             companies_data.append(company_data)
-    return {"type":"success", "message":"Company data retrieved.", "companies": companies_data}, 200
+        return {"type":"success", "message":"Company data retrieved.", "companies": companies_data}, 200
+    data = request.get_json() or {}
+    company = CompanyProfile.query.get(data.get("id"))
+    if not company:
+        return {"type":"error", "message":"Company profile not found."}, 404
+    if request.method == "PATCH":
+        user = User.query.get(company.user_id)
+        if data.get("email") and user:
+            user.email = data.get("email")
+        if "isActive" in data and user:
+            user.is_active = bool(data.get("isActive"))
+        company.company_name = data.get("companyName", company.company_name)
+        company.hr_name = data.get("hrName", company.hr_name)
+        company.hr_contact = data.get("hrContact", company.hr_contact)
+        company.description = data.get("description", company.description)
+        company.website = data.get("website", company.website)
+        company.address = data.get("address", company.address)
+        company.approval_status = data.get("approvalStatus", company.approval_status)
+        db.session.commit()
+        return {"type":"success", "message":"Company updated successfully."}, 200
+    if request.method == "DELETE":
+        user = User.query.get(company.user_id)
+        db.session.delete(user or company)
+        db.session.commit()
+        return {"type":"success", "message":"Company deleted successfully."}, 200
 
 
 @app.route("/admin/drives", methods=["GET","POST","PATCH","DELETE"])
@@ -653,6 +740,7 @@ def admin_drives():
             company = CompanyProfile.query.get(drive.company_id)
             drive_data = {
                 "id": drive.id,
+                "companyId": drive.company_id,
                 "companyName": company.company_name if company else None,
                 "jobTitle": drive.job_title,
                 "jobDescription": drive.job_description,
@@ -667,7 +755,28 @@ def admin_drives():
                 "createdAt": isoformat_or_none(drive.created_at)
             }
             drives_data.append(drive_data)
-    return {"type":"success", "message":"Placement drives data retrieved.", "drives": drives_data}, 200
+        return {"type":"success", "message":"Placement drives data retrieved.", "drives": drives_data}, 200
+    data = request.get_json() or {}
+    drive = PlacementDrive.query.get(data.get("id"))
+    if not drive:
+        return {"type":"error", "message":"Placement drive not found."}, 404
+    if request.method == "PATCH":
+        drive.job_title = data.get("jobTitle", drive.job_title)
+        drive.job_description = data.get("jobDescription", drive.job_description)
+        drive.eligible_branches = data.get("eligibleBranches", drive.eligible_branches)
+        drive.min_cgpa = data.get("minCgpa", drive.min_cgpa)
+        drive.eligible_year = data.get("eligibleYear", drive.eligible_year)
+        drive.locations = data.get("locations", drive.locations)
+        drive.job_type = data.get("jobType", drive.job_type)
+        drive.ctc = data.get("ctc", drive.ctc)
+        drive.application_deadline = parse_datetime(data.get("applicationDeadline")) or drive.application_deadline
+        drive.status = data.get("status", drive.status)
+        db.session.commit()
+        return {"type":"success", "message":"Placement drive updated successfully."}, 200
+    if request.method == "DELETE":
+        db.session.delete(drive)
+        db.session.commit()
+        return {"type":"success", "message":"Placement drive deleted successfully."}, 200
 
 @app.route("/admin/applications", methods=["GET","POST","PATCH","DELETE"])
 def admin_applications():
@@ -678,18 +787,33 @@ def admin_applications():
         applications_data = []
         for application in applications:
             student = StudentProfile.query.get(application.student_id)
-            company = PlacementDrive.query.get(application.drive_id).company
+            drive = PlacementDrive.query.get(application.drive_id)
+            company = drive.company if drive else None
             application_data = {
                 "id": application.id,
                 "studentName": f"{student.first_name} {student.last_name}" if student else None,
                 "studentId": student.id if student else None,
+                "driveId": drive.id if drive else None,
                 "companyName": company.company_name if company else None,
-                "jobTitle": PlacementDrive.query.get(application.drive_id).job_title if PlacementDrive.query.get(application.drive_id) else None,
+                "jobTitle": drive.job_title if drive else None,
                 "status": application.status,
                 "appliedAt": isoformat_or_none(application.application_date)
             }
             applications_data.append(application_data)
-    return {"type":"success", "message":"Applications data retrieved.", "applications": applications_data}, 200
+        return {"type":"success", "message":"Applications data retrieved.", "applications": applications_data}, 200
+    data = request.get_json() or {}
+    application = Application.query.get(data.get("id"))
+    if not application:
+        return {"type":"error", "message":"Application not found."}, 404
+    if request.method == "PATCH":
+        application.status = data.get("status", application.status)
+        db.session.commit()
+        return {"type":"success", "message":"Application updated successfully."}, 200
+    if request.method == "DELETE":
+        db.session.delete(application)
+        db.session.commit()
+        return {"type":"success", "message":"Application deleted successfully."}, 200
+
 
 
 if __name__ == "__main__":

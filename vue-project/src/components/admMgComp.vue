@@ -5,27 +5,24 @@
                 <h2 class="h3 mb-1 text-gray-800 fw-bold">Manage Companies</h2>
                 <nav aria-label="breadcrumb">
                     <ol class="breadcrumb mb-0 small">
-                        <li class="breadcrumb-item"><a href="#" class="text-decoration-none">Dashboard</a></li>
+                        <li class="breadcrumb-item"><router-link :to="{ name: 'admin_dashboard' }" class="text-decoration-none">Dashboard</router-link></li>
                         <li class="breadcrumb-item active">Companies</li>
                     </ol>
                 </nav>
             </div>
-            <button class="btn btn-primary shadow-sm mt-3 mt-md-0">
-                + Onboard Company
-            </button>
         </div>
         <div class="card shadow-sm border-0">
-            <div
-                class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div class="input-group" style="max-width: 300px;">
-                    <input type="text" class="form-control form-control-sm bg-light"
-                        placeholder="Search company name...">
-                    <button class="btn btn-sm btn-outline-secondary">🔍</button>
+                    <input type="text" class="form-control form-control-sm bg-light" placeholder="Search company name..." v-model="search">
+                    <button class="btn btn-sm btn-outline-secondary">Search</button>
                 </div>
-                <select class="form-select form-select-sm" style="width: auto;">
+                <select class="form-select form-select-sm" style="width: auto;" v-model="statusFilter">
                     <option value="all">All Statuses</option>
-                    <option value="pending">Pending</option>
-                    <option value="approved">Approved</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Approved">Approved</option>
+                    <option value="Rejected">Rejected</option>
+                    <option value="Blacklisted">Blacklisted</option>
                 </select>
             </div>
             <div class="card-body p-0">
@@ -36,51 +33,71 @@
                                 <th class="ps-4">ID</th>
                                 <th>Company Info</th>
                                 <th>HR Contact</th>
-                                <th>Approval Status</th>
+                                <th>Account / Approval</th>
                                 <th class="text-end pe-4">Actions</th>
                             </tr>
                         </thead>
-                        <tbody v-if="loaded && companies.length > 0">
-                            <tr v-for="company in companies" :key="company.id">
+                        <tbody v-if="loaded && filteredCompanies.length > 0">
+                            <tr v-for="company in filteredCompanies" :key="company.id">
                                 <td class="ps-4 fw-semibold text-muted">{{ company.id }}</td>
                                 <td>
                                     <div class="fw-bold text-dark">{{ company.companyName }}</div>
-                                    <div class="text-muted small">{{ company.website }}</div>
+                                    <div class="text-muted small">{{ company.email || company.website }}</div>
                                 </td>
                                 <td>
                                     <div>{{ company.hrName }}</div>
                                     <div class="text-muted small">{{ company.hrContact }}</div>
                                 </td>
-                                <td><span class="badge bg-success rounded-pill">{{ company.approvalStatus }}</span></td>
+                                <td>
+                                    <div><span class="badge rounded-pill" :class="company.isActive ? 'bg-success' : 'bg-secondary'">{{ company.isActive ? 'Active' : 'Inactive' }}</span></div>
+                                    <div class="mt-1"><span class="badge rounded-pill" :class="statusClass(company.approvalStatus)">{{ company.approvalStatus }}</span></div>
+                                </td>
                                 <td class="text-end pe-4">
-                                    <button class="btn btn-outline-info action-btn me-1"
-                                        title="View Details">👁️</button>
-                                    <button class="btn btn-outline-primary action-btn me-1"
-                                        title="Edit Company">✏️</button>
-                                    <button class="btn btn-outline-danger action-btn"
-                                        title="Delete Company">🗑️</button>
+                                    <button class="btn btn-outline-info action-btn me-1" type="button" @click="takeAction(company.id, 'view')" title="View Details">View</button>
+                                    <button class="btn btn-outline-primary action-btn me-1" type="button" @click="takeAction(company.id, 'edit')" title="Edit Company">Edit</button>
+                                    <button class="btn btn-outline-danger action-btn" type="button" @click="takeAction(company.id, 'delete')" title="Delete Company">Delete</button>
                                 </td>
                             </tr>
                         </tbody>
                         <tbody v-else>
                             <tr>
-                                <td colspan="6" class="text-center text-muted py-4">
-                                    No applications found.
-                                </td>
+                                <td colspan="5" class="text-center text-muted py-4">No companies found.</td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
             </div>
         </div>
+        <div v-if="isOpen" class="position-fixed top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-start bg-dark bg-opacity-50 modal-shell" style="z-index: 1050;">
+            <div class="w-100 px-3 my-4" style="max-width: 760px;">
+                <compActions :companyData="company_data" :mode="admin_action" @cancel="closeAction" @save="saveCompany" @confirm-delete="deleteCompany"></compActions>
+            </div>
+        </div>
     </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { computed, ref, onMounted } from 'vue';
 import { api } from '@/auth';
+import compActions from './compActions.vue';
+
 const companies = ref([])
 const loaded = ref(false)
+const search = ref('')
+const statusFilter = ref('all')
+const isOpen = ref(false)
+const admin_action = ref('')
+const company_data = ref({})
+
+const filteredCompanies = computed(() => {
+    const term = search.value.trim().toLowerCase()
+    return companies.value.filter(company => {
+        const matchesSearch = !term || [company.companyName, company.email, company.hrName, company.hrContact]
+            .some(value => String(value || '').toLowerCase().includes(term))
+        const matchesStatus = statusFilter.value === 'all' || company.approvalStatus === statusFilter.value
+        return matchesSearch && matchesStatus
+    })
+})
 
 async function fetchCompanies() {
     const response = await fetch(api + '/admin/companies', {
@@ -89,13 +106,57 @@ async function fetchCompanies() {
     })
     const fetched_data = await response.json()
     if (response.ok) {
-        companies.value = fetched_data.companies;
-        loaded.value = true;
+        companies.value = fetched_data.companies
+        loaded.value = true
     }
-    console.log(companies.value)
 }
 
-onMounted(() => {
-    fetchCompanies()
-})
+function statusClass(status) {
+    if (status === 'Approved') return 'bg-success'
+    if (status === 'Pending') return 'bg-warning text-dark'
+    if (status === 'Blacklisted') return 'bg-dark'
+    return 'bg-danger'
+}
+
+function takeAction(id, action) {
+    company_data.value = companies.value.find(c => c.id === id) || {}
+    admin_action.value = action
+    isOpen.value = true
+}
+
+function closeAction() {
+    isOpen.value = false
+}
+
+async function saveCompany(company) {
+    const response = await fetch(api + '/admin/companies', {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(company)
+    })
+    if (response.ok) {
+        await fetchCompanies()
+        closeAction()
+    }
+}
+
+async function deleteCompany(id) {
+    const response = await fetch(api + '/admin/companies', {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id })
+    })
+    if (response.ok) {
+        await fetchCompanies()
+        closeAction()
+    }
+}
+
+onMounted(fetchCompanies)
 </script>
+
+<style scoped>
+.modal-shell { overflow-y: auto; }
+</style>

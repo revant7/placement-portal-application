@@ -51,13 +51,14 @@
                                 </td>
                                 <td>{{ student.course }}({{ student.branch }}) - {{ student.graduationYear }}</td>
                                 <td class="fw-bold text-success">{{ student.cgpa }}</td>
-                                <td><span class="badge bg-success rounded-pill">Active</span></td>
+                                <td><span class="badge rounded-pill" :class="student.isActive ? 'bg-success' : 'bg-secondary'">{{ student.isActive ? 'Active' : 'Inactive' }}</span></td>
                                 <td class="text-end pe-4">
-                                    <button class="btn btn-outline-info action-btn me-1"
-                                        title="View Details">👁️</button>
-                                    <button class="btn btn-outline-primary action-btn me-1"
-                                        title="Edit Student">✏️</button>
-                                    <button class="btn btn-outline-danger action-btn"
+                                    <button class="btn btn-outline-info action-btn me-1" type="button"
+                                        v-on:click="takeAction(student.id, 'view')" title="View Details">👁️</button>
+                                    <button class="btn btn-outline-primary action-btn me-1" type="button"
+                                        v-on:click="takeAction(student.id, 'edit')" title="Edit Student">✏️</button>
+                                    <button class="btn btn-outline-danger action-btn" type="button"
+                                        v-on:click="takeAction(student.id, 'delete')"
                                         title="Delete Student">🗑️</button>
                                 </td>
                             </tr>
@@ -73,12 +74,21 @@
                 </div>
             </div>
         </div>
+        <div v-if="isOpen"
+            class="position-fixed top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-start bg-dark bg-opacity-50 modal-shell"
+            style="z-index: 1050;">
+            <div class="w-100 px-3 my-4" style="max-width: 760px;">
+                <studActions :studentData="student_data" :mode="admin_action" @cancel="closeAction"
+                    @save="saveStudent" @confirm-delete="deleteStudent"></studActions>
+            </div>
+        </div>
     </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue';
 import { api } from '@/auth';
+import studActions from './studActions.vue';
 const students = ref([])
 const loaded = ref(false)
 
@@ -94,8 +104,54 @@ async function fetchStudents() {
     }
     console.log(students.value)
 }
+const isOpen = ref(false);
+const admin_action = ref("");
+const student_data = ref({});
+async function takeAction(id, action) {
+    let student = students.value.find(s => s.id === id);
+    console.log(student)
+    student_data.value = student || {};
+    admin_action.value = action
+    isOpen.value = true
+}
+
+function closeAction() {
+    isOpen.value = false;
+}
+
+async function saveStudent(student) {
+    const response = await fetch(api + '/admin/students', {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(student)
+    })
+    if (response.ok) {
+        await fetchStudents()
+        closeAction()
+    }
+}
+
+async function deleteStudent(id) {
+    const response = await fetch(api + '/admin/students', {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id })
+    })
+    if (response.ok) {
+        await fetchStudents()
+        closeAction()
+    }
+}
 
 onMounted(() => {
     fetchStudents()
 })
 </script>
+
+<style scoped>
+.modal-shell {
+    overflow-y: auto;
+}
+</style>

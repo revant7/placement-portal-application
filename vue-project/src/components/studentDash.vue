@@ -107,14 +107,20 @@
             <div class="col-lg-4" id="available-drives">
                 <div class="card shadow-sm border-0 mb-4 h-100">
                     <div class="card-header bg-white border-bottom py-3">
-                        <h5 class="mb-0 fw-bold">Available Drives</h5>
+                        <div class="d-flex flex-column gap-2">
+                            <h5 class="mb-0 fw-bold">Available Drives</h5>
+                            <div class="input-group input-group-sm">
+                                <input type="text" class="form-control" placeholder="Search title, company, location..." v-model="searchQuery">
+                                <button class="btn btn-outline-secondary" type="button" @click="searchQuery = ''">Clear</button>
+                            </div>
+                        </div>
                     </div>
                     <div class="card-body p-0">
-                        <div v-if="drives.length === 0" class="p-4 text-muted">
+                        <div v-if="filteredDrives.length === 0" class="p-4 text-muted">
                             No placement drives are available.
                         </div>
                         <div v-else class="list-group list-group-flush">
-                            <div v-for="drive in drives" :key="drive.id" class="list-group-item p-3">
+                            <div v-for="drive in filteredDrives" :key="drive.id" class="list-group-item p-3">
                                 <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
                                     <div>
                                         <h6 class="mb-1 fw-bold">{{ drive.jobTitle }}</h6>
@@ -164,6 +170,7 @@ const applyingDriveId = ref(null);
 const errorMessage = ref('');
 const message = ref('');
 const messageType = ref('success');
+const searchQuery = ref('');
 
 const studentName = computed(() => {
     if (!student.value) {
@@ -180,6 +187,17 @@ const studentSummary = computed(() => {
 });
 
 const eligibleDriveCount = computed(() => drives.value.filter(drive => drive.isEligible && !drive.alreadyApplied).length);
+
+const filteredDrives = computed(() => {
+    const term = searchQuery.value.trim().toLowerCase();
+    if (!term) {
+        return drives.value;
+    }
+    return drives.value.filter((drive) => {
+        return [drive.jobTitle, drive.companyName, drive.jobDescription, drive.locations, drive.jobType, drive.eligibleBranches]
+            .some((value) => String(value || '').toLowerCase().includes(term));
+    });
+});
 
 const selectedCount = computed(() => {
     return applications.value.filter(application => ['Selected', 'Offered', 'Offer'].includes(application.status)).length;

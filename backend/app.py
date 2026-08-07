@@ -1,116 +1,48 @@
-from datetime import date, datetime
-
 import json
 import os
-import re
 import traceback
+from datetime import datetime
 
+from celery.result import AsyncResult
+from celery.schedules import crontab
 from flask import Flask, jsonify, request, send_from_directory, session
-from flask_cors import CORS
-from flask_migrate import Migrate
-from werkzeug.utils import secure_filename
-
-from .config import Config
-from .models import db, Application, CompanyProfile, PlacementDrive, StudentProfile, User
-from .utils import verify_api
-
 from flask_admin import Admin
 from flask_admin.contrib.sqla import ModelView
+from flask_cors import CORS
+from flask_migrate import Migrate
 
+from .config import Config
+from .helpers import (
+    create_celery_app,
+    create_monthly_report,
+    send_daily_reminders,
+)
+from .models import (
+    Application,
+    CompanyProfile,
+    PlacementDrive,
+    StudentProfile,
+    User,
+    db,
+)
+from .utils import (
+    drive_eligibility,
+    isoformat_or_none,
+    parse_date,
+    parse_datetime,
+    save_student_file,
+    student_graduation_year,
+    verify_api,
+)
 
-def save_student_file(file, student_id, upload_folder, suffix=None):
-    if not file or not file.filename:
-        return None
-
-    filename = secure_filename(file.filename)
-    name, extension = os.path.splitext(filename)
-    saved_name = f"{name}_{student_id}{extension}" if suffix is None else f"{suffix}_{student_id}{extension}"
-    os.makedirs(upload_folder, exist_ok=True)
-    file.save(os.path.join(upload_folder, saved_name))
-    return saved_name
-
-
-def parse_date(value):
-    if not value:
-        return None
-    if isinstance(value, date):
-        return value
-    return datetime.strptime(value[:10], "%Y-%m-%d").date()
-
-
-def parse_datetime(value):
-    if not value:
-        return None
-    if isinstance(value, datetime):
-        return value
-    return datetime.fromisoformat(value)
-
-
-def normalize_text(value):
-    return str(value or "").strip().lower()
-
-
-def split_csv(value):
-    return [normalize_text(item) for item in str(value or "").split(",") if item.strip()]
-
-
-def compact_text(value):
-    return re.sub(r"[^a-z0-9]", "", normalize_text(value))
-
-
-def branch_matches(student_branch, eligible_branch):
-    student_value = compact_text(student_branch)
-    eligible_value = compact_text(eligible_branch)
-    return student_value == eligible_value or student_value in eligible_value or eligible_value in student_value
-
-
-def student_graduation_year(student_profile):
-    if not student_profile.graduation_year:
-        return None
-    return student_profile.graduation_year.year
-
-
-def isoformat_or_none(value):
-    return value.isoformat() if value else None
-
-
-def drive_eligibility(student_profile, drive):
-    reasons = []
-    eligible_branches = split_csv(drive.eligible_branches)
-    student_branch = normalize_text(student_profile.branch)
-    accepts_all_branches = any(branch in ("all", "*", "any") for branch in eligible_branches)
-
-    if eligible_branches and not accepts_all_branches and not any(branch_matches(student_branch, branch) for branch in eligible_branches):
-        reasons.append("Branch not eligible")
-
-    graduation_year = student_graduation_year(student_profile)
-    if drive.eligible_year and graduation_year != int(drive.eligible_year):
-        reasons.append("Graduation batch not eligible")
-
-    if drive.min_cgpa is not None and float(student_profile.cgpa or 0) < float(drive.min_cgpa):
-        reasons.append("CGPA below requirement")
-
-    if drive.application_deadline and drive.application_deadline < datetime.utcnow():
-        reasons.append("Application deadline closed")
-
-    return {
-        "isEligible": len(reasons) == 0,
-        "reasons": reasons,
-        "criteria": {
-            "branches": drive.eligible_branches,
-            "graduationYear": drive.eligible_year,
-            "minCgpa": drive.min_cgpa,
-            "deadline": isoformat_or_none(drive.application_deadline)
-        }
-    }
 
 def create_app():
     app = Flask(__name__)
-
     app.config.from_object(Config)
     app.config.setdefault("UPLOAD_FOLDER", os.path.abspath("uploads"))
 
     db.init_app(app)
+    
     CORS(
         app,
         supports_credentials=True,
@@ -119,7 +51,18 @@ def create_app():
     
     Migrate(app, db)
 
-    # Admin View
+    celery_app = create_celery_app(app)
+    celery_app.conf.beat_schedule = {
+        "daily-placement-reminders": {
+            "task": "send_daily_reminders",
+            "schedule": crontab(hour=8, minute=0),
+        },
+        "monthly-placement-report": {
+            "task": "send_monthly_report",
+            "schedule": crontab(day_of_month=1, hour=8, minute=0),
+        },
+    }
+
     admin = Admin(app, name="Placement Portal")
     admin.add_view(ModelView(User, db.session))
     admin.add_view(ModelView(StudentProfile, db.session))
@@ -128,17 +71,16 @@ def create_app():
     admin.add_view(ModelView(Application, db.session))
 
     # with app.app_context():
-    #     print("Connecting to the database...")
     #     try:
     #         db.create_all()
-    #         print("Successfully created all database tables!")
-            
     #     except Exception as e:
     #         print(f"Error creating database tables: {e}")
 
-    return app
+    return app, celery_app
 
-app = create_app()
+app, celery_app = create_app()
+
+
 
 @app.route("/login", methods=["POST"])
 def login():
@@ -382,7 +324,7 @@ def student_dashboard():
             }
             applications_data.append(application_data)
         
-        drives = PlacementDrive.query.all()
+        drives = PlacementDrive.query.filter_by(status="Approved").all()
         drives_data = []
         for drive in drives:
             eligibility = drive_eligibility(student_profile, drive)
@@ -457,6 +399,7 @@ def company_dashboard():
         drives = PlacementDrive.query.filter_by(company_id=company_profile.id).all()
         drives_data = []
         for drive in drives:
+            shortlisted_count = Application.query.filter_by(drive_id=drive.id, status="Shortlisted").count()
             drive_data = {
                 "id": drive.id,
                 "title": drive.job_title,
@@ -471,6 +414,7 @@ def company_dashboard():
                 "eligible_year": drive.eligible_year,
                 "created_at": drive.created_at.isoformat(),
                 "applications": len(drive.applications),
+                "shortlistedApplications": shortlisted_count,
             }
             drives_data.append(drive_data)
         company_data = {
@@ -529,14 +473,26 @@ def company_review_drive(drive_id):
         return {"type":"error", "message":"Placement drive not found."}, 404
     if request.method in ["POST", "PATCH"]:
         data = request.get_json()
+        action = data.get("action", "update-status")
         application_id = data.get("applicationId")
+        application = Application.query.filter_by(id=application_id, drive_id=drive.id).first()
+        if not application:
+            return {"type":"error", "message":"Application not found."}, 404
+        if action == "schedule-interview":
+            interview_at = parse_datetime(data.get("interviewAt"))
+            if not interview_at:
+                return {"type":"error", "message":"Interview date and time are required."}, 400
+            application.interview_at = interview_at
+            application.interview_notes = data.get("interviewNotes", "")
+            if application.status == "Applied":
+                application.status = "Shortlisted"
+            db.session.commit()
+            return {"type":"success", "message":"Interview scheduled successfully."}, 200
+
         status = data.get("status")
         allowed_status = ["Applied", "Shortlisted", "Selected", "Rejected"]
         if status not in allowed_status:
             return {"type":"error", "message":"Invalid application status."}, 400
-        application = Application.query.filter_by(id=application_id, drive_id=drive.id).first()
-        if not application:
-            return {"type":"error", "message":"Application not found."}, 404
         application.status = status
         db.session.commit()
         return {"type":"success", "message":"Application status updated successfully."}, 200
@@ -566,6 +522,8 @@ def company_review_drive(drive_id):
             "cgpa": student.cgpa,
             "course": student.course,
             "graduationYear": student.graduation_year.isoformat() if student.graduation_year else None,
+            "interviewAt": isoformat_or_none(application.interview_at),
+            "interviewNotes": application.interview_notes,
         }
 
         application_data = {
@@ -592,6 +550,49 @@ def company_review_drive(drive_id):
     }
 
     return {"type":"success", "message":"Placement drive data retrieved.", "drive": drive_data}, 200
+
+
+
+@app.route("/admin/jobs/daily-reminders", methods=["POST"])
+def admin_daily_reminders():
+    if "user_id" not in session or session.get("role") != "admin":
+        return {"type":"error", "message":"Unauthorized access."}, 401
+    task = send_daily_reminders.delay()
+    return {"type":"success", "message":"Daily reminder job started.", "taskId": task.id}, 200
+
+
+@app.route("/admin/jobs/monthly-report", methods=["POST"])
+def admin_monthly_report_job():
+    if "user_id" not in session or session.get("role") != "admin":
+        return {"type":"error", "message":"Unauthorized access."}, 401
+    task = create_monthly_report.delay()
+    return {"type":"success", "message":"Monthly report job started.", "taskId": task.id}, 200
+
+
+@app.route("/admin/jobs/<job_id>", methods=["GET"])
+def admin_job_status(job_id):
+    if "user_id" not in session or session.get("role") != "admin":
+        return {"type":"error", "message":"Unauthorized access."}, 401
+    task_result = AsyncResult(job_id)
+    
+    return {
+        "type": "success", 
+        "job": {
+            "jobId": job_id,
+            "status": task_result.state,
+            "payload": task_result.result if task_result.ready() else None
+        }
+    }, 200
+
+
+@app.route("/admin/reports/monthly", methods=["GET"])
+def admin_monthly_report():
+    if "user_id" not in session or session.get("role") != "admin":
+        return {"type":"error", "message":"Unauthorized access."}, 401
+    report = create_monthly_report()
+    if request.args.get("format") == "html":
+        return report["html"], 200, {"Content-Type": "text/html; charset=utf-8"}
+    return {"type": "success", "report": report}, 200
 
 
 @app.route("/company/review-drive/<int:drive_id>/resume/<int:application_id>", methods=["GET"])

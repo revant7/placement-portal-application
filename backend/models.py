@@ -83,6 +83,8 @@ class Application(db.Model):
     
     status = db.Column(db.String(50), default='Applied') 
     application_date = db.Column(db.DateTime, default=datetime.utcnow)
+    interview_at = db.Column(db.DateTime, nullable=True)
+    interview_notes = db.Column(db.String(512), nullable=True)
 
     __table_args__ = (
         db.UniqueConstraint('student_id', 'drive_id', name='unique_student_drive_application'),

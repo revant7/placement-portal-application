@@ -19,10 +19,10 @@
                 class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <div class="input-group" style="max-width: 300px;">
                     <input type="text" class="form-control form-control-sm bg-light"
-                        placeholder="Search by name, email or ID...">
-                    <button class="btn btn-sm btn-outline-secondary">🔍</button>
+                        placeholder="Search by name, email or ID..." v-model="search">
+                    <button class="btn btn-sm btn-outline-secondary" type="button" @click="search = ''">🔍</button>
                 </div>
-                <select class="form-select form-select-sm" style="width: auto;">
+                <select class="form-select form-select-sm" style="width: auto;" v-model="branchFilter">
                     <option value="all">All Branches</option>
                     <option value="cse">CSE</option>
                     <option value="it">IT</option>
@@ -42,8 +42,8 @@
                                 <th class="text-end pe-4">Actions</th>
                             </tr>
                         </thead>
-                        <tbody v-if="loaded && students.length > 0">
-                            <tr v-for="student in students" :key="student.id">
+                        <tbody v-if="loaded && filteredStudents.length > 0">
+                            <tr v-for="student in filteredStudents" :key="student.id">
                                 <td class="ps-4 fw-semibold text-muted">{{ student.id }}</td>
                                 <td>
                                     <div class="fw-bold text-dark">{{ student.firstName }} {{ student.lastName }}</div>
@@ -63,11 +63,11 @@
                                 </td>
                             </tr>
                         </tbody>
-                        <tbody v-else>
-                            <tr>
-                                <td colspan="6" class="text-center text-muted py-4">
-                                    No applications found.
-                                </td>
+                            <tbody v-else>
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted py-4">
+                                        No students found.
+                                    </td>
                             </tr>
                         </tbody>
                     </table>
@@ -86,11 +86,23 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { computed, ref, onMounted } from 'vue';
 import { api } from '@/auth';
 import studActions from './studActions.vue';
 const students = ref([])
 const loaded = ref(false)
+const search = ref('')
+const branchFilter = ref('all')
+
+const filteredStudents = computed(() => {
+    const term = search.value.trim().toLowerCase()
+    return students.value.filter(student => {
+        const matchesSearch = !term || [student.firstName, student.lastName, student.email, student.id]
+            .some(value => String(value || '').toLowerCase().includes(term))
+        const matchesBranch = branchFilter.value === 'all' || String(student.branch || '').toLowerCase() === branchFilter.value
+        return matchesSearch && matchesBranch
+    })
+})
 
 async function fetchStudents() {
     const response = await fetch(api + '/admin/students', {

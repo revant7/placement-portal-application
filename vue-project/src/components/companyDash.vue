@@ -160,11 +160,11 @@ const totalApplications = computed(() => {
     return total.toFixed(0);
 });
 
-// const shortlistedStudents = computed(() => {
-//     return drives.value.reduce((total, drive) => total + drive.applications.filter(student => student.status === 'Shortlisted').length, 0).toFixed(0)
-// })  
-
-const shortlistedStudents = 0
+const shortlistedStudents = computed(() => {
+    return drives.value.reduce((total, drive) => {
+        return total + (Number(drive.shortlistedApplications) || 0)
+    }, 0)
+})
 
 onMounted(() => {
     loadDrives();

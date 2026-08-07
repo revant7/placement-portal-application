@@ -125,6 +125,18 @@
                                 <span class="text-muted">></span>
                             </router-link>
                         </div>
+
+                        <div class="card mt-4 border-0 bg-light">
+                            <div class="card-body p-3">
+                                <div class="fw-bold mb-2">Jobs & Reports</div>
+                                <div class="d-grid gap-2 mb-2">
+                                    <button class="btn btn-sm btn-outline-primary" type="button" @click="queueJob('/admin/jobs/daily-reminders')">Run Daily Reminders</button>
+                                    <button class="btn btn-sm btn-outline-success" type="button" @click="queueJob('/admin/jobs/monthly-report')">Generate Monthly Report</button>
+                                </div>
+                                <a class="btn btn-sm btn-dark w-100" :href="api + '/admin/reports/monthly?format=html'" target="_blank" rel="noopener">View HTML Report</a>
+                                <div v-if="jobMessage" class="small text-muted mt-2">{{ jobMessage }}</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -180,6 +192,7 @@ const companies = ref([])
 const drives = ref([])
 const applications = ref([])
 const search = ref('')
+const jobMessage = ref('')
 
 const stats = computed(() => ({
     students: students.value.length,
@@ -303,6 +316,16 @@ async function setApproval(item, status) {
         body: JSON.stringify(payload)
     })
     if (response.ok) await fetchDashboardData()
+}
+
+async function queueJob(path) {
+    jobMessage.value = ''
+    const response = await fetch(api + path, {
+        method: 'POST',
+        credentials: 'include'
+    })
+    const data = await response.json()
+    jobMessage.value = response.ok ? data.message : (data.message || 'Unable to start job.')
 }
 
 function formatDateTime(value) {

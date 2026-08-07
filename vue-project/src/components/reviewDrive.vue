@@ -83,6 +83,21 @@
                 </div>
             </div>
 
+            <div v-if="selectedApplication" class="border-bottom bg-light p-3">
+                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                    <div>
+                        <div class="fw-bold">Schedule Interview</div>
+                        <div class="text-muted small">{{ selectedApplication.student.firstName }} {{ selectedApplication.student.lastName }} - {{ selectedApplication.student.email }}</div>
+                    </div>
+                    <div class="d-flex flex-column flex-md-row gap-2 flex-grow-1">
+                        <input type="datetime-local" class="form-control form-control-sm" v-model="interviewForm.interviewAt">
+                        <input type="text" class="form-control form-control-sm" placeholder="Interview notes" v-model="interviewForm.interviewNotes">
+                        <button class="btn btn-sm btn-primary" type="button" @click="saveInterviewSchedule">Save</button>
+                        <button class="btn btn-sm btn-outline-secondary" type="button" @click="clearScheduleForm">Cancel</button>
+                    </div>
+                </div>
+            </div>
+
             <div class="card-body p-0">
                 <div v-if="filteredApplications.length === 0" class="p-4 text-muted">
                     No applications found for this drive.
@@ -125,6 +140,9 @@
                                     <span class="badge rounded-pill" :class="statusClass(application.status)">
                                         {{ application.status }}
                                     </span>
+                                    <div v-if="application.student.interviewAt" class="text-muted small mt-1">
+                                        Interview: {{ formatDate(application.student.interviewAt) }}
+                                    </div>
                                 </td>
                                 <td class="text-end pe-4">
                                     <div class="btn-group btn-group-sm">
@@ -137,6 +155,8 @@
                                         <button class="btn btn-outline-danger" type="button"
                                             :disabled="application.status === 'Rejected'"
                                             v-on:click="updateStatus(application.id, 'Rejected')">Reject</button>
+                                        <button class="btn btn-outline-dark" type="button"
+                                            v-on:click="openScheduleForm(application)">Schedule</button>
                                     </div>
                                 </td>
                             </tr>
@@ -185,6 +205,8 @@ const statusFilter = ref("all")
 const message = ref("")
 const messageType = ref("success")
 const errorMessage = ref("")
+const selectedApplication = ref(null)
+const interviewForm = ref({ interviewAt: "", interviewNotes: "" })
 
 const filteredApplications = computed(() => {
     return applications.value.filter((application) => {
@@ -260,6 +282,48 @@ async function updateStatus(applicationId, status) {
 }
 const isViewProfile = ref(false);
 const studentProfileData = ref({});
+
+function openScheduleForm(application) {
+    selectedApplication.value = application
+    interviewForm.value = {
+        interviewAt: application.student.interviewAt ? application.student.interviewAt.slice(0, 16) : "",
+        interviewNotes: application.student.interviewNotes || ""
+    }
+}
+
+function clearScheduleForm() {
+    selectedApplication.value = null
+    interviewForm.value = { interviewAt: "", interviewNotes: "" }
+}
+
+async function saveInterviewSchedule() {
+    if (!selectedApplication.value) {
+        return
+    }
+    const response = await fetch(api + '/company/review-drive/' + driveId.value, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: {
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+            action: 'schedule-interview',
+            applicationId: selectedApplication.value.id,
+            interviewAt: interviewForm.value.interviewAt,
+            interviewNotes: interviewForm.value.interviewNotes,
+        })
+    })
+    const fetched_data = await getResponseData(response)
+    if (response.ok) {
+        message.value = fetched_data.message
+        messageType.value = "success"
+        clearScheduleForm()
+        loadDriveDetails()
+    } else {
+        message.value = fetched_data.message
+        messageType.value = "error"
+    }
+}
 
 function viewProfile(application) {
     if (application && application.student && application.student.id) {

@@ -1,7 +1,9 @@
-from datetime import date, datetime, timedelta, timezone
-import re
-from werkzeug.utils import secure_filename
 import os
+import re
+from datetime import date, datetime
+
+from werkzeug.utils import secure_filename
+
 
 def verify_api(request):
     return True

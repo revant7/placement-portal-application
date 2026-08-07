@@ -5,19 +5,14 @@ from datetime import datetime
 
 from celery.result import AsyncResult
 from celery.schedules import crontab
+from config import Config
 from flask import Flask, jsonify, request, send_from_directory, session
 from flask_admin import Admin
 from flask_admin.contrib.sqla import ModelView
 from flask_cors import CORS
 from flask_migrate import Migrate
-
-from .config import Config
-from .helpers import (
-    create_celery_app,
-    create_monthly_report,
-    send_daily_reminders,
-)
-from .models import (
+from helpers import create_celery_app
+from models import (
     Application,
     CompanyProfile,
     PlacementDrive,
@@ -25,7 +20,8 @@ from .models import (
     User,
     db,
 )
-from .utils import (
+from tasks import create_monthly_report, send_daily_reminders
+from utils import (
     drive_eligibility,
     isoformat_or_none,
     parse_date,
@@ -64,11 +60,11 @@ def create_app():
     }
 
     admin = Admin(app, name="Placement Portal")
-    admin.add_view(ModelView(User, db.session))
-    admin.add_view(ModelView(StudentProfile, db.session))
-    admin.add_view(ModelView(CompanyProfile, db.session))
-    admin.add_view(ModelView(PlacementDrive, db.session))
-    admin.add_view(ModelView(Application, db.session))
+    admin.add_view(ModelView(User, db))
+    admin.add_view(ModelView(StudentProfile, db))
+    admin.add_view(ModelView(CompanyProfile, db))
+    admin.add_view(ModelView(PlacementDrive, db))
+    admin.add_view(ModelView(Application, db))
 
     # with app.app_context():
     #     try:
@@ -591,7 +587,7 @@ def admin_monthly_report():
         return {"type":"error", "message":"Unauthorized access."}, 401
     report = create_monthly_report()
     if request.args.get("format") == "html":
-        return report["html"], 200, {"Content-Type": "text/html; charset=utf-8"}
+        return report.get("html", ""), 200, {"Content-Type": "text/html; charset=utf-8"}
     return {"type": "success", "report": report}, 200
 
 
@@ -623,7 +619,7 @@ def admin_students():
         students = StudentProfile.query.all()
         students_data = []
         for student in students:
-            user = User.query.get(student.user_id)
+            user = db.session.get(User,student.user_id)
             student_data = {
                 "id": student.id,
                 "userId": student.user_id,
@@ -687,7 +683,7 @@ def admin_companies():
         companies = CompanyProfile.query.all()
         companies_data = []
         for company in companies:
-            user = User.query.get(company.user_id)
+            user = db.session.get(User, company.user_id)
             company_data = {
                 "id": company.id,
                 "userId": company.user_id,
@@ -738,7 +734,7 @@ def admin_drives():
         drives = PlacementDrive.query.all()
         drives_data = []
         for drive in drives:
-            company = CompanyProfile.query.get(drive.company_id)
+            company = db.session.get(CompanyProfile, drive.company_id)
             drive_data = {
                 "id": drive.id,
                 "companyId": drive.company_id,
@@ -787,8 +783,8 @@ def admin_applications():
         applications = Application.query.all()
         applications_data = []
         for application in applications:
-            student = StudentProfile.query.get(application.student_id)
-            drive = PlacementDrive.query.get(application.drive_id)
+            student = db.session.get(StudentProfile, application.student_id)
+            drive = db.session.get(PlacementDrive, application.drive_id)
             company = drive.company if drive else None
             application_data = {
                 "id": application.id,

@@ -1,21 +1,23 @@
 from datetime import datetime, timedelta, timezone
 
 from celery import Celery
-
-from .mailer import send_email
-from .models import (
+from mailer import send_email
+from models import (
     Application,
     CompanyProfile,
     PlacementDrive,
     StudentProfile,
     User,
 )
-from .utils import isoformat_or_none
+from utils import isoformat_or_none
 
 
 def create_celery_app(flask_app):
-    celery = Celery(flask_app.import_name)
-    celery.conf.update(flask_app.config)
+    celery = Celery(flask_app.import_name,
+                    broker="redis://localhost:6379/0",
+                    backend="db+sqlite:///site.db"
+                )
+    celery.set_default()
 
     class ContextTask(celery.Task):
         def __call__(self, *args, **kwargs):

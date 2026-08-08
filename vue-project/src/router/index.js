@@ -14,6 +14,9 @@ import AdmMgStud from "@/components/admMgStud.vue";
 import AdmMgComp from "@/components/admMgComp.vue";
 import AdmMgDrives from "@/components/admMgDrives.vue";
 import AdmMgAps from "@/components/admMgAps.vue";
+import reportList from "@/components/reportList.vue";
+import viewReport from "@/components/viewReport.vue";
+import { patchProp } from "vue";
 
 const routes = [
     {
@@ -112,6 +115,16 @@ const routes = [
                 name: 'admin_applications',
                 component: AdmMgAps
             },
+            {
+                path: 'reports',
+                name: 'admin_reports',
+                component: reportList
+            },
+            {
+                path: 'reports/:id',
+                name: 'admin_report_detail',
+                component: viewReport
+            }
         ]
     },
 ]

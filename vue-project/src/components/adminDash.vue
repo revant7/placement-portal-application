@@ -133,7 +133,7 @@
                                     <button class="btn btn-sm btn-outline-primary" type="button" @click="queueJob('/admin/jobs/daily-reminders')">Run Daily Reminders</button>
                                     <button class="btn btn-sm btn-outline-success" type="button" @click="queueJob('/admin/jobs/monthly-report')">Generate Monthly Report</button>
                                 </div>
-                                <a class="btn btn-sm btn-dark w-100" :href="api + '/admin/reports/monthly?format=html'" target="_blank" rel="noopener">View HTML Report</a>
+                                <router-link class="btn btn-sm btn-dark w-100" :to="{ name: 'admin_reports' }" target="_blank" rel="noopener">View Reports</router-link>
                                 <div v-if="jobMessage" class="small text-muted mt-2">{{ jobMessage }}</div>
                             </div>
                         </div>
@@ -187,161 +187,203 @@
 import { computed, onMounted, ref } from 'vue';
 import { api } from '@/auth';
 
-const students = ref([])
-const companies = ref([])
-const drives = ref([])
-const applications = ref([])
-const search = ref('')
-const jobMessage = ref('')
+const students = ref([]);
+const companies = ref([]);
+const drives = ref([]);
+const applications = ref([]);
+const search = ref('');
+const jobMessage = ref('');
 
-const stats = computed(() => ({
-    students: students.value.length,
-    companies: companies.value.length,
-    drives: drives.value.length
-}))
+const stats = computed(() => {
+    return {
+        students: students.value.length,
+        companies: companies.value.length,
+        drives: drives.value.length
+    };
+});
 
-const pendingApprovals = computed(() => [
-    ...companies.value
-        .filter(company => company.approvalStatus === 'Pending')
-        .map(company => ({
-            id: company.id,
-            type: 'company',
-            label: 'Company Registration',
-            title: company.companyName,
-            subtitle: company.email || company.hrContact,
-            date: null,
-            source: company
-        })),
-    ...drives.value
-        .filter(drive => drive.status === 'Pending')
-        .map(drive => ({
-            id: drive.id,
-            type: 'drive',
-            label: 'New Placement Drive',
-            title: drive.jobTitle,
-            subtitle: drive.companyName,
-            date: drive.createdAt,
-            source: drive
-        }))
-])
+const pendingApprovals = computed(() => {
+    let pendingList = [];
+
+    for (let company of companies.value) {
+        if (company.approvalStatus === 'Pending') {
+            pendingList.push({
+                id: company.id,
+                type: 'company',
+                label: 'Company Registration',
+                title: company.companyName,
+                subtitle: company.email || company.hrContact,
+                date: null,
+                source: company
+            });
+        }
+    }
+
+    for (let drive of drives.value) {
+        if (drive.status === 'Pending') {
+            pendingList.push({
+                id: drive.id,
+                type: 'drive',
+                label: 'New Placement Drive',
+                title: drive.jobTitle,
+                subtitle: drive.companyName,
+                date: drive.createdAt,
+                source: drive
+            });
+        }
+    }
+
+    return pendingList;
+});
 
 const recentActivity = computed(() => {
-    const companyItems = companies.value.map(company => ({
-        id: company.id,
-        title: company.companyName,
-        subtitle: company.email || company.website,
-        role: 'Company',
-        status: company.approvalStatus,
-        date: null,
-        route: 'admin_companies'
-    }))
-    const studentItems = students.value.map(student => ({
-        id: student.id,
-        title: `${student.firstName || ''} ${student.lastName || ''}`.trim(),
-        subtitle: `${student.branch || 'N/A'} - ${student.graduationYear || 'N/A'}`,
-        role: 'Student',
-        status: 'Active',
-        date: null,
-        route: 'admin_students'
-    }))
-    const applicationItems = applications.value.map(application => ({
-        id: application.id,
-        title: application.studentName,
-        subtitle: `${application.jobTitle || 'N/A'} at ${application.companyName || 'N/A'}`,
-        role: 'Application',
-        status: application.status,
-        date: application.appliedAt,
-        route: 'admin_applications'
-    }))
-    return [...applicationItems, ...companyItems, ...studentItems].slice(0, 8)
-})
+    let activityList = [];
 
-const searchResults = computed(() => {
-    const term = search.value.trim().toLowerCase()
-    if (!term) return []
-    return [
-        ...students.value.map(student => ({
-            id: student.id,
-            role: 'student',
-            title: `${student.firstName || ''} ${student.lastName || ''}`.trim(),
-            subtitle: student.email,
-            route: 'admin_students'
-        })),
-        ...companies.value.map(company => ({
+    for (let app of applications.value) {
+        activityList.push({
+            id: app.id,
+            title: app.studentName,
+            subtitle: app.jobTitle + ' at ' + app.companyName,
+            role: 'Application',
+            status: app.status,
+            date: app.appliedAt,
+            route: 'admin_applications'
+        });
+    }
+
+    for (let company of companies.value) {
+        activityList.push({
             id: company.id,
-            role: 'company',
             title: company.companyName,
             subtitle: company.email,
+            role: 'Company',
+            status: company.approvalStatus,
+            date: null,
             route: 'admin_companies'
-        })),
-        ...drives.value.map(drive => ({
-            id: drive.id,
-            role: 'drive',
-            title: drive.jobTitle,
-            subtitle: drive.companyName,
-            route: 'admin_drives'
-        }))
-    ].filter(item => [item.title, item.subtitle, item.role, item.id].some(value => String(value || '').toLowerCase().includes(term))).slice(0, 6)
-})
+        });
+    }
+    return activityList.slice(0, 10);
+});
 
-async function fetchJson(path) {
-    const response = await fetch(api + path, { credentials: 'include' })
-    const data = await response.json()
-    if (!response.ok) throw new Error(data.message || 'Request failed')
-    return data
-}
+const searchResults = computed(() => {
+    let term = search.value.trim().toLowerCase();
+    
+    if (term === '') {
+        return [];
+    }
+
+    let results = [];
+
+    for (let student of students.value) {
+        let name = String(student.firstName + ' ' + student.lastName).toLowerCase();
+        let email = String(student.email).toLowerCase();
+        
+        if (name.includes(term) || email.includes(term)) {
+            results.push({
+                id: student.id,
+                role: 'student',
+                title: student.firstName + ' ' + student.lastName,
+                subtitle: student.email,
+                route: 'admin_students'
+            });
+        }
+    }
+
+    for (let company of companies.value) {
+        let compName = String(company.companyName).toLowerCase();
+        
+        if (compName.includes(term)) {
+            results.push({
+                id: company.id,
+                role: 'company',
+                title: company.companyName,
+                subtitle: company.email,
+                route: 'admin_companies'
+            });
+        }
+    }
+    return results.slice(0, 10);
+});
+
 
 async function fetchDashboardData() {
-    const [studentData, companyData, driveData, applicationData] = await Promise.all([
-        fetchJson('/admin/students'),
-        fetchJson('/admin/companies'),
-        fetchJson('/admin/drives'),
-        fetchJson('/admin/applications')
-    ])
-    students.value = studentData.students || []
-    companies.value = companyData.companies || []
-    drives.value = driveData.drives || []
-    applications.value = applicationData.applications || []
+    try {
+        let studentResponse = await fetch(api + '/admin/students', { credentials: 'include' });
+        let studentData = await studentResponse.json();
+        students.value = studentData.students || [];
+
+        let companyResponse = await fetch(api + '/admin/companies', { credentials: 'include' });
+        let companyData = await companyResponse.json();
+        companies.value = companyData.companies || [];
+
+        let driveResponse = await fetch(api + '/admin/drives', { credentials: 'include' });
+        let driveData = await driveResponse.json();
+        drives.value = driveData.drives || [];
+
+        let appResponse = await fetch(api + '/admin/applications', { credentials: 'include' });
+        let appData = await appResponse.json();
+        applications.value = appData.applications || [];
+
+    } catch (error) {
+        console.error("Failed to load dashboard details");
+    }
 }
 
 async function setApproval(item, status) {
-    const endpoint = item.type === 'company' ? '/admin/companies' : '/admin/drives'
-    const payload = item.type === 'company'
-        ? { ...item.source, approvalStatus: status }
-        : { ...item.source, status }
-    const response = await fetch(api + endpoint, {
+    let url = '';
+    let dataToSend = {};
+
+    if (item.type === 'company') {
+        url = api + '/admin/companies';
+        item.source.approvalStatus = status;
+        dataToSend = item.source;
+    } 
+    else if (item.type === 'drive') {
+        url = api + '/admin/drives';
+        item.source.status = status;
+        dataToSend = item.source;
+    }
+
+    let response = await fetch(url, {
         method: 'PATCH',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-    })
-    if (response.ok) await fetchDashboardData()
+        body: JSON.stringify(dataToSend)
+    });
+
+    if (response.ok) {
+        fetchDashboardData();
+    }
 }
 
 async function queueJob(path) {
-    jobMessage.value = ''
-    const response = await fetch(api + path, {
+    jobMessage.value = 'Starting job...';
+    
+    let response = await fetch(api + path, {
         method: 'POST',
         credentials: 'include'
-    })
-    const data = await response.json()
-    jobMessage.value = response.ok ? data.message : (data.message || 'Unable to start job.')
+    });
+    
+    let data = await response.json();
+    jobMessage.value = data.message;
 }
 
 function formatDateTime(value) {
-    if (!value) return 'N/A'
-    return String(value).replace('T', ' ').slice(0, 16)
+    if (!value) return 'N/A';
+    return String(value).replace('T', ' ').slice(0, 16);
 }
 
 function statusClass(status) {
-    if (status === 'Approved' || status === 'Selected' || status === 'Active') return 'bg-success'
-    if (status === 'Pending' || status === 'Applied') return 'bg-warning text-dark'
-    if (status === 'Shortlisted') return 'bg-info text-dark'
-    if (status === 'Blacklisted') return 'bg-dark'
-    return 'bg-danger'
+    if (status === 'Approved' || status === 'Selected' || status === 'Active') return 'bg-success';
+    if (status === 'Pending' || status === 'Applied') return 'bg-warning text-dark';
+    if (status === 'Shortlisted') return 'bg-info text-dark';
+    if (status === 'Blacklisted') return 'bg-dark';
+    return 'bg-danger';
 }
 
-onMounted(fetchDashboardData)
+onMounted(() => {
+    fetchDashboardData();
+});
 </script>
 
 <style scoped>

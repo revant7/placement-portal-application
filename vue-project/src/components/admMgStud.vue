@@ -10,7 +10,7 @@
                     </ol>
                 </nav>
             </div>
-            <button class="btn btn-primary shadow-sm mt-3 mt-md-0">
+            <button class="btn btn-primary shadow-sm mt-3 mt-md-0" type="button" v-on:click="takeAction(null, 'add')">
                 + Add New Student
             </button>
         </div>
@@ -79,7 +79,7 @@
             style="z-index: 1050;">
             <div class="w-100 px-3 my-4" style="max-width: 760px;">
                 <studActions :studentData="student_data" :mode="admin_action" @cancel="closeAction"
-                    @save="saveStudent" @confirm-delete="deleteStudent"></studActions>
+                    @save="saveStudent" @confirm-delete="deleteStudent" @add="addStudent"></studActions>
             </div>
         </div>
     </div>
@@ -120,7 +120,12 @@ const isOpen = ref(false);
 const admin_action = ref("");
 const student_data = ref({});
 async function takeAction(id, action) {
-    let student = students.value.find(s => s.id === id);
+    let student = null;
+    if (action === "add"){
+        student = null;
+    } else {
+        student = students.value.find(s => s.id === id);
+    } 
     console.log(student)
     student_data.value = student || {};
     admin_action.value = action
@@ -130,7 +135,19 @@ async function takeAction(id, action) {
 function closeAction() {
     isOpen.value = false;
 }
-
+async function addStudent(student) {
+    const response = await fetch(api + '/admin/students', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(student)
+    })
+    if (response.ok) {
+        await fetchStudents()
+        closeAction()
+    }
+    
+}
 async function saveStudent(student) {
     const response = await fetch(api + '/admin/students', {
         method: 'PATCH',

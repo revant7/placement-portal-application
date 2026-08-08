@@ -30,7 +30,7 @@
         </div>
       </div>
 
-      <form v-if="mode === 'edit'" @submit.prevent="submitEdit">
+      <form v-if="mode === 'edit' || mode === 'add'" @submit.prevent="submitEdit">
         <div class="mb-3">
           <label class="form-label fw-semibold">Company Name</label>
           <input type="text" class="form-control" v-model="company.companyName" required>
@@ -39,6 +39,10 @@
           <div class="col-md-6">
             <label class="form-label fw-semibold">Email</label>
             <input type="email" class="form-control" v-model="company.email" required>
+          </div>
+          <div class="col-md-6" v-if="mode === 'add'">
+            <label class="form-label fw-semibold">Set Password</label>
+            <input type="password" class="form-control" v-model="company.password" required>
           </div>
           <div class="col-md-6">
             <label class="form-label fw-semibold">Website</label>
@@ -78,7 +82,8 @@
         </div>
         <div class="text-end mt-4">
           <button type="button" class="btn btn-light border me-2" @click="$emit('cancel')">Cancel</button>
-          <button type="submit" class="btn btn-primary">Update Company</button>
+          <button type="submit" class="btn btn-primary" v-if="mode === 'edit'">Update Company</button>
+          <button type="button" class="btn btn-primary" @click="submitAdd" v-else>Add Company</button>
         </div>
       </form>
 
@@ -95,7 +100,7 @@
 <script>
 export default {
   props: ['mode', 'companyData'],
-  emits: ['cancel', 'save', 'confirm-delete'],
+  emits: ['cancel', 'save', 'confirm-delete', 'add'],
   data() {
     return { company: { ...this.companyData } };
   },
@@ -113,7 +118,8 @@ export default {
       return String(value).replace('T', ' ').slice(0, 16);
     },
     submitEdit() { this.$emit('save', this.company); },
-    submitDelete() { this.$emit('confirm-delete', this.company.id); }
+    submitDelete() { this.$emit('confirm-delete', this.company.id); }, 
+    submitAdd() { this.$emit('add', this.company) }
   }
 };
 </script>

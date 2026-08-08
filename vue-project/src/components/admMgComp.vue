@@ -10,6 +10,9 @@
                     </ol>
                 </nav>
             </div>
+            <button class="btn btn-primary shadow-sm mt-3 mt-md-0" type="button" v-on:click="takeAction(null, 'add')">
+                + Add New Company
+            </button>
         </div>
         <div class="card shadow-sm border-0">
             <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -70,7 +73,7 @@
         </div>
         <div v-if="isOpen" class="position-fixed top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-start bg-dark bg-opacity-50 modal-shell" style="z-index: 1050;">
             <div class="w-100 px-3 my-4" style="max-width: 760px;">
-                <compActions :companyData="company_data" :mode="admin_action" @cancel="closeAction" @save="saveCompany" @confirm-delete="deleteCompany"></compActions>
+                <compActions :companyData="company_data" :mode="admin_action" @cancel="closeAction" @save="saveCompany" @confirm-delete="deleteCompany" @add="addCompany"></compActions>
             </div>
         </div>
     </div>
@@ -119,13 +122,32 @@ function statusClass(status) {
 }
 
 function takeAction(id, action) {
-    company_data.value = companies.value.find(c => c.id === id) || {}
+    if (action === 'add'){
+        company_data.value = {}
+    } else {
+        company_data.value = companies.value.find(c => c.id === id) || {}
+    }
     admin_action.value = action
     isOpen.value = true
 }
 
 function closeAction() {
     isOpen.value = false
+}
+async function addCompany(company) {
+    const response = await fetch(api + '/admin/companies', {
+        method: 'POST', 
+        credentials: 'include', 
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(company)
+    })
+    if (response.ok){
+        await fetchCompanies()
+        closeAction()
+    } else {
+        console.log(await response.json())
+    }
+    
 }
 
 async function saveCompany(company) {

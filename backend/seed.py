@@ -6,7 +6,7 @@ from models import Application, CompanyProfile, PlacementDrive, StudentProfile, 
 
 def seed_database():
     with app.app_context():
-        db.drop_all()
+        # db.drop_all()
         db.create_all()
 
         print("Creating Admin...")

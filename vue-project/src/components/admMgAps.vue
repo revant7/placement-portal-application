@@ -10,6 +10,9 @@
                     </ol>
                 </nav>
             </div>
+            <button class="btn btn-primary shadow-sm mt-3 mt-md-0" type="button" v-on:click="takeAction(null, 'add')">
+                + Add New Application
+            </button>
         </div>
 
         <div class="card shadow-sm border-0">
@@ -70,7 +73,7 @@
         </div>
         <div v-if="isOpen" class="position-fixed top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-start bg-dark bg-opacity-50 modal-shell" style="z-index: 1050;">
             <div class="w-100 px-3 my-4" style="max-width: 680px;">
-                <appActions :applicationData="application_data" :mode="admin_action" @cancel="closeAction" @save="saveApplication" @confirm-delete="deleteApplication"></appActions>
+                <appActions :applicationData="application_data" :mode="admin_action" @cancel="closeAction" @save="saveApplication" @confirm-delete="deleteApplication" @add="addApplication"></appActions>
             </div>
         </div>
     </div>
@@ -124,13 +127,32 @@ function statusClass(status) {
 }
 
 function takeAction(id, action) {
-    application_data.value = applications.value.find(a => a.id === id) || {}
+    if (action === 'add'){
+        application_data.value = {}
+    } else {
+        application_data.value = applications.value.find(a => a.id === id) || {}
+    }
     admin_action.value = action
     isOpen.value = true
 }
 
 function closeAction() {
     isOpen.value = false
+}
+async function addApplication(application) {
+    const response = await fetch(api + '/admin/applications', {
+        method: 'POST', 
+        headers: {
+            'Content-Type':'application/json'
+        },
+        credentials: 'include',
+        body: JSON.stringify(application)
+    })
+    if (response.ok){
+        await fetchApplications()
+        closeAction()
+    }
+    
 }
 
 async function saveApplication(application) {

@@ -33,23 +33,7 @@ def create_monthly_report():
     selected_applications = Application.query.filter(Application.status.in_(["Selected", "Offered"])).count()
     shortlisted_applications = Application.query.filter_by(status="Shortlisted").count()
     active_companies = CompanyProfile.query.filter_by(approval_status="Approved").count()
-    html = f"""
-    <html>
-        <head><title>Monthly Activity Report</title></head>
-        <body style="font-family: Arial, sans-serif; padding: 24px; color: #1f2937;">
-            <h2>Placement Portal Monthly Activity Report</h2>
-            <p>Generated on {datetime.now(timezone.utc).strftime('%d %b %Y, %H:%M UTC')}</p>
-            <table border="1" cellpadding="10" cellspacing="0" style="border-collapse: collapse; width: 100%; max-width: 640px;">
-                <tr><th align="left">Metric</th><th align="left">Count</th></tr>
-                <tr><td>Total Drives</td><td>{total_drives}</td></tr>
-                <tr><td>Approved Companies</td><td>{active_companies}</td></tr>
-                <tr><td>Total Applications</td><td>{total_applications}</td></tr>
-                <tr><td>Shortlisted</td><td>{shortlisted_applications}</td></tr>
-                <tr><td>Selected</td><td>{selected_applications}</td></tr>
-            </table>
-        </body>
-    </html>
-    """
+
     return {
         "generatedAt": isoformat_or_none(datetime.now(timezone.utc)),
         "summary": {
@@ -59,7 +43,6 @@ def create_monthly_report():
             "shortlisted": shortlisted_applications,
             "selected": selected_applications,
         },
-        "html": html,
     }
 
 def create_monthly_report_email():

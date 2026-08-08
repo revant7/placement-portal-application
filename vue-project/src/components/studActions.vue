@@ -91,7 +91,8 @@
           <div class="col-sm-4 text-muted fw-semibold">Profile Photo</div>
           <div class="col-sm-8 d-flex align-items-center gap-3">
             <span class="text-truncate text-muted">{{ student.profilePhoto || 'N/A' }}</span>
-            <a v-if="student.profilePhoto" :href="api + '/student/profile/photo/' + student.id + '/' + student.profilePhoto" download target="_blank"
+            <a v-if="student.profilePhoto"
+              :href="api + '/student/profile/photo/' + student.id + '/' + student.profilePhoto" download target="_blank"
               class="btn btn-sm btn-outline-primary">
               <i class="bi bi-download me-1"></i> Download
             </a>
@@ -102,7 +103,7 @@
         </div>
       </div>
 
-      <form v-if="mode === 'edit'" @submit.prevent="submitEdit">
+      <form v-if="mode === 'edit' || mode === 'add'" @submit.prevent="submitEdit">
         <h6 class="fw-bold text-primary mb-3 border-bottom pb-2">Personal Information</h6>
         <div class="row g-3 mb-3">
           <div class="col-md-6">
@@ -119,6 +120,10 @@
           <div class="col-md-6">
             <label class="form-label fw-semibold">Email</label>
             <input type="email" class="form-control" v-model="student.email" required>
+          </div>
+          <div class="col-md-6" v-if="mode === 'add'">
+            <label class="form-label fw-semibold">Password</label>
+            <input type="password" class="form-control" v-model="student.password" required>
           </div>
           <div class="col-md-6">
             <label class="form-label fw-semibold">Phone</label>
@@ -190,7 +195,8 @@
 
         <div class="text-end mt-4">
           <button type="button" class="btn btn-light border me-2" @click="$emit('cancel')">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Changes</button>
+          <button type="submit" class="btn btn-primary" v-if="mode === 'edit'">Save Changes</button>
+          <button type="button" class="btn btn-primary" @click="submitAdd" v-else>+ Add Student</button>
         </div>
       </form>
 
@@ -198,7 +204,7 @@
         <div class="fs-1 mb-3 text-warning">!</div>
         <h5 class="fw-bold">Are you absolutely sure?</h5>
         <p class="text-muted">This will permanently delete <strong>{{ student.firstName }} {{ student.lastName
-        }}</strong> and related placement applications.</p>
+            }}</strong> and related placement applications.</p>
         <div class="mt-4">
           <button class="btn btn-light border me-2" @click="$emit('cancel')">Cancel</button>
           <button class="btn btn-danger" @click="submitDelete">Yes, Delete Student</button>
@@ -216,7 +222,7 @@ import { api } from '../auth.js';
 <script>
 export default {
   props: ['mode', 'studentData'],
-  emits: ['cancel', 'save', 'confirm-delete'],
+  emits: ['cancel', 'save', 'confirm-delete', 'add'],
   data() {
     return {
       student: { ...this.studentData }
@@ -261,7 +267,8 @@ export default {
     },
     submitDelete() {
       this.$emit('confirm-delete', this.student.id);
-    }
+    },
+    submitAdd() { this.$emit('add', this.student) }
   }
 };
 </script>

@@ -306,7 +306,7 @@ def student_dashboard():
         applications_data = []
         applied_drive_ids = set()
         for application in applications:
-            drive = PlacementDrive.query.get(application.drive_id)
+            drive = db.session.get(PlacementDrive, application.drive_id)
             if not drive:
                 continue
             applied_drive_ids.add(drive.id)
@@ -358,7 +358,7 @@ def student_dashboard():
     elif request.method == "POST":
         data = request.get_json()
         drive_id = data.get("driveId")
-        drive = PlacementDrive.query.get(drive_id)
+        drive = db.session.get(PlacementDrive, drive_id)
         if not drive:
             return {"type":"error", "message":"Placement drive not found."}, 404
         existing_application = Application.query.filter_by(student_id=student_profile.id, drive_id=drive.id).first()
@@ -496,8 +496,8 @@ def company_review_drive(drive_id):
     applications = Application.query.filter_by(drive_id=drive.id).all()
     applications_data = []
     for application in applications:
-        student = StudentProfile.query.get(application.student_id)
-        user = User.query.get(student.user_id)
+        student = db.session.get(StudentProfile, application.student_id)
+        user = db.session.get(User, student.user_id)
         student_data = {
             "id": student.id,
             "userId": student.user_id,
@@ -605,7 +605,7 @@ def company_applicant_resume(drive_id, application_id):
     application = Application.query.filter_by(id=application_id, drive_id=drive.id).first()
     if not application:
         return {"type":"error", "message":"Application not found."}, 404
-    student = StudentProfile.query.get(application.student_id)
+    student = db.session.get(StudentProfile, application.student_id)
     if not student or not student.resume_file_path:
         return {"type":"error", "message":"Resume not found."}, 404
     return send_from_directory(app.config["UPLOAD_FOLDER"], student.resume_file_path, as_attachment=True)
@@ -644,6 +644,33 @@ def admin_students():
             students_data.append(student_data)
         return {"type":"success", "message":"Student data retrieved.", "students": students_data}, 200
     data = request.get_json() or {}
+    if request.method == "POST":
+        email = data.get("email")
+        password = data.get("password")
+        role = 'student'
+        first_name = data.get("firstName")
+        last_name = data.get("lastName")
+        phone = data.get("phone")
+        date_of_birth = parse_date(data.get("dob"))
+        bio = data.get("bio")
+        gender = data.get("gender")
+        resume_file_path = data.get("resume")
+        profile_photo_path = data.get("profilePhoto")
+        branch = data.get("branch")
+        cgpa = data.get("cgpa")
+        course = data.get("course")
+        graduation_year = parse_date(data.get("graduationYear"))
+        address = data.get("address")
+        user = User.query.filter(User.email == email).first()
+        if user:
+            return {"type":"error", "message":"User Already Exists."}, 200
+        new_user = User(email=email, password=password, role=role)
+        db.session.add(new_user)
+        db.session.commit()
+        new_student = StudentProfile(user_id=new_user.id, first_name=first_name, last_name=last_name, phone=phone, date_of_birth=date_of_birth, bio=bio, gender=gender, resume_file_path=resume_file_path, profile_photo_path=profile_photo_path, branch=branch, cgpa=cgpa, course=course, graduation_year=graduation_year, address=address)
+        db.session.add(new_student)
+        db.session.commit()
+        return {"type":"success", "message":"Student created successfully."}, 200
     student = StudentProfile.query.get(data.get("id"))
     if not student:
         return {"type":"error", "message":"Student profile not found."}, 404
@@ -701,6 +728,27 @@ def admin_companies():
             companies_data.append(company_data)
         return {"type":"success", "message":"Company data retrieved.", "companies": companies_data}, 200
     data = request.get_json() or {}
+    if request.method == "POST":
+        company_name = data.get("companyName")
+        company_email = data.get("email")
+        company_password = data.get("password")
+        hr_name = data.get("hrName")
+        hr_contact = data.get("hrContact")
+        description = data.get("description")
+        website = data.get("website")
+        address = data.get("address")
+        approval_status = data.get("approvalStatus")
+        role = 'company'
+        user = User.query.filter(User.email==company_email).first()
+        if user:
+            return {"type":"error", "message":"User Already Exists."}, 200
+        new_user = User(email=company_email, password=company_password, role=role)
+        db.session.add(new_user)
+        db.session.commit()
+        new_company = CompanyProfile(user_id=new_user.id, company_name=company_name, hr_name=hr_name, hr_contact=hr_contact, description=description, website=website, address=address, approval_status=approval_status)
+        db.session.add(new_company)
+        db.session.commit()
+        return {"type":"success", "message":"Company profile updated successfully."}, 200
     company = CompanyProfile.query.get(data.get("id"))
     if not company:
         return {"type":"error", "message":"Company profile not found."}, 404
@@ -754,6 +802,22 @@ def admin_drives():
             drives_data.append(drive_data)
         return {"type":"success", "message":"Placement drives data retrieved.", "drives": drives_data}, 200
     data = request.get_json() or {}
+    if request.method == "POST":
+        company_id = data.get("companyId")
+        job_title = data.get("jobTitle")
+        job_description = data.get("jobDescription")
+        eligible_branches = data.get("eligibleBranches")
+        min_cgpa = data.get("minCgpa")
+        eligible_year = data.get("eligibleYear")
+        locations = data.get("locations")
+        job_type = data.get("jobType")
+        ctc = data.get("ctc")
+        application_deadline = parse_datetime(data.get("applicationDeadline"))
+        status = data.get("status")
+        new_drive = PlacementDrive(company_id=company_id, job_title=job_title, job_description=job_description, eligible_branches=eligible_branches, min_cgpa=min_cgpa, eligible_year=eligible_year, locations=locations, job_type=job_type, ctc=ctc, application_deadline=application_deadline, status=status)
+        db.session.add(new_drive)
+        db.session.commit()
+        return {"type":"success", "message":"Placement drive created successfully."}, 200
     drive = PlacementDrive.query.get(data.get("id"))
     if not drive:
         return {"type":"error", "message":"Placement drive not found."}, 404
@@ -799,6 +863,21 @@ def admin_applications():
             applications_data.append(application_data)
         return {"type":"success", "message":"Applications data retrieved.", "applications": applications_data}, 200
     data = request.get_json() or {}
+    if request.method == "POST":
+        stuId = data.get("studentId")
+        driveId = data.get("driveId")
+        status = data.get("status")
+        application = Application.query.filter(Application.student_id == stuId, Application.drive_id == driveId).first()
+        if application:
+            application.status = status
+            db.session.commit()
+            return {"type":"success", "message":"Application already exists. Application updated successfully."}, 200
+        else:
+            new_application = Application(student_id=stuId, drive_id=driveId, status=status)
+            db.session.add(new_application)
+            db.session.commit()
+            return {"type":"success", "message":"Application created successfully."}, 200
+
     application = Application.query.get(data.get("id"))
     if not application:
         return {"type":"error", "message":"Application not found."}, 404

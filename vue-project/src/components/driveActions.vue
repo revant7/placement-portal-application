@@ -29,8 +29,12 @@
         </div>
       </div>
 
-      <form v-if="mode === 'edit'" @submit.prevent="submitEdit">
+      <form v-if="mode === 'edit' || mode === 'add'" @submit.prevent="submitEdit">
         <div class="row g-3 mb-3">
+          <div class="col-md-8" v-if="mode === 'add'">
+            <label class="form-label fw-semibold">Company ID</label>
+            <input type="number" class="form-control" v-model="drive.companyId" required>
+          </div>
           <div class="col-md-8">
             <label class="form-label fw-semibold">Job Title</label>
             <input type="text" class="form-control" v-model="drive.jobTitle" required>
@@ -83,7 +87,8 @@
         </div>
         <div class="text-end mt-4">
           <button type="button" class="btn btn-light border me-2" @click="$emit('cancel')">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Drive</button>
+          <button type="submit" class="btn btn-primary" v-if="mode === 'edit'">Save Drive</button>
+          <button type="submit" class="btn btn-primary" @click="submitAdd" v-else>+ Add Drive</button>
         </div>
       </form>
 
@@ -100,7 +105,7 @@
 <script>
 export default {
   props: ['mode', 'driveData'],
-  emits: ['cancel', 'save', 'confirm-delete'],
+  emits: ['cancel', 'save', 'confirm-delete', 'add'],
   data() {
     return { drive: { ...this.driveData } };
   },
@@ -129,7 +134,8 @@ export default {
       return String(value).replace('T', ' ').slice(0, 16);
     },
     submitEdit() { this.$emit('save', this.drive); },
-    submitDelete() { this.$emit('confirm-delete', this.drive.id); }
+    submitDelete() { this.$emit('confirm-delete', this.drive.id); }, 
+    submitAdd() { this.$emit('add', this.drive) }
   }
 };
 </script>

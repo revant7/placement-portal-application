@@ -10,6 +10,9 @@
                     </ol>
                 </nav>
             </div>
+            <button class="btn btn-primary shadow-sm mt-3 mt-md-0" type="button" v-on:click="takeAction(null, 'add')">
+                + Add New Drive
+            </button>
         </div>
         <div class="card shadow-sm border-0">
             <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -63,7 +66,7 @@
         </div>
         <div v-if="isOpen" class="position-fixed top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-start bg-dark bg-opacity-50 modal-shell" style="z-index: 1050;">
             <div class="w-100 px-3 my-4" style="max-width: 820px;">
-                <driveActions :driveData="drive_data" :mode="admin_action" @cancel="closeAction" @save="saveDrive" @confirm-delete="deleteDrive"></driveActions>
+                <driveActions :driveData="drive_data" :mode="admin_action" @cancel="closeAction" @save="saveDrive" @confirm-delete="deleteDrive" @add="addDrive"></driveActions>
             </div>
         </div>
     </div>
@@ -113,7 +116,12 @@ function statusClass(status) {
 }
 
 function takeAction(id, action) {
-    drive_data.value = drives.value.find(d => d.id === id) || {}
+    let student = null;
+    if (action === "add"){
+        drive_data.value = {}
+    } else {
+        drive_data.value = drives.value.find(d => d.id === id) || {}
+    }
     admin_action.value = action
     isOpen.value = true
 }
@@ -121,7 +129,19 @@ function takeAction(id, action) {
 function closeAction() {
     isOpen.value = false
 }
-
+async function addDrive(drive) {
+    const response = await fetch(api + '/admin/drives', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(drive)
+    })
+    if (response.ok) {
+        await fetchDrives()
+        closeAction()
+    }
+    
+}
 async function saveDrive(drive) {
     const response = await fetch(api + '/admin/drives', {
         method: 'PATCH',

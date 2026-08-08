@@ -130,7 +130,7 @@
                             <div class="card-body p-3">
                                 <div class="fw-bold mb-2">Jobs & Reports</div>
                                 <div class="d-grid gap-2 mb-2">
-                                    <button class="btn btn-sm btn-outline-primary" type="button" @click="queueJob('/admin/jobs/daily-reminders')">Run Daily Reminders</button>
+                                    <button class="btn btn-sm btn-outline-primary" type="button" @click="queueJob('/admin/jobs/daily-reminders')">Send Daily Reminders</button>
                                     <button class="btn btn-sm btn-outline-success" type="button" @click="queueJob('/admin/jobs/monthly-report')">Generate Monthly Report</button>
                                 </div>
                                 <router-link class="btn btn-sm btn-dark w-100" :to="{ name: 'admin_reports' }" target="_blank" rel="noopener">View Reports</router-link>

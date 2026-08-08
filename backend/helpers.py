@@ -1,6 +1,7 @@
 import calendar
 from datetime import datetime, timedelta, timezone
 
+from flask import current_app
 from mailer import send_email
 from models import (
     AdminReport,
@@ -151,14 +152,14 @@ def create_monthly_report_email(month, year):
     report = cmr(month, year)
     html = report["html"]
     summary = report["summary"]
-    text_body = (
-        "Placement Portal Monthly Activity Report\n"
-        f"Drives: {summary['drives']}\n"
-        f"Approved Companies: {summary['companies']}\n"
-        f"Applications: {summary['applications']}\n"
-        f"Shortlisted: {summary['shortlisted']}\n"
-        f"Selected: {summary['selected']}"
-    )
+    text_body = f"""
+        Placement Portal Monthly Activity Report
+        Drives: {summary['placement_drives']}
+        Approved Companies: {summary['new_companies']}
+        Applications: {summary['all_applications']}
+        Shortlisted: {summary['shortlisted_applications']}
+        Selected: {summary['selected_or_offered_applications']}
+    """
     return {
         "subject": "Placement Portal Monthly Activity Report",
         "html": html,
@@ -174,12 +175,19 @@ def send_monthly_report(month=None, year=None):
     payload = create_monthly_report_email(month, year)
     admins = User.query.filter_by(role="admin").all()
     admin_emails = [user.email for user in admins if user.email]
-    success, message = send_email(payload["subject"], payload["html"], admin_emails, payload.get("text"))
-    return {
+    success, message = send_email(
+    subject=payload["subject"], 
+    html_body=payload["html"], 
+    recipients=admin_emails, 
+    text_body=payload.get("text"),
+    flask_app=current_app  
+    )
+    out = {
         "mailSent": success,
         "message": message,
         "recipientCount": len(admin_emails),
     }
+    return out
 
 def create_daily_reminder():
     cutoff = datetime.utcnow() + timedelta(days=2)
@@ -248,6 +256,7 @@ def send_daily_reminders():
         email_message["html"],
         email_message.get("student_emails", []),
         email_message.get("text"),
+        flask_app=current_app
     )
     return {
         "mailSent": success,

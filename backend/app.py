@@ -73,7 +73,7 @@ def create_app():
         },
         "monthly-placement-report": {
             "task": "send_monthly_report",
-            "schedule": crontab(day_of_month=1, hour=8, minute=0),
+            "schedule": crontab(day_of_month=1, hour=1, minute=0),
         },
     }
 
@@ -620,6 +620,15 @@ def admin_monthly_report_detail(id):
         }
     return {"type":"success", "message":"All reports fetched.", "reports": report_data}, 200
     
+@app.route("/admin/jobs/monthly-report/send_mail", methods=["POST"])
+def admin_monthly_report_send_mail():
+    if "user_id" not in session or session.get("role") != "admin":
+        return {"type":"error", "message":"Unauthorized access."}, 401
+    data = request.get_json()
+    month = data.get("month")
+    year = data.get("year")
+    task = send_monthly_report.delay(month=month, year=year)
+    return {"type":"success", "message":"Monthly report email job started.", "taskId": task.id}, 200
 
 @app.route("/admin/jobs/<job_id>", methods=["GET"])
 def admin_job_status(job_id):

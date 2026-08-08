@@ -114,7 +114,7 @@
                                 <router-link :to="{ name: 'company_dashboard' }">
                                     <button type="button" class="btn btn-light border px-4">Cancel</button>
                                 </router-link>
-                                <button type="submit" v-on:click.prevent="submitDrive" class="btn btn-primary px-4"
+                                <button type="submit" v-on:click="submitDrive" class="btn btn-primary px-4"
                                     :disabled="approvalStatus !== 'Approved'">Submit for Approval</button>
                             </div>
                         </form>

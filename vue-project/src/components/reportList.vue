@@ -112,6 +112,10 @@ function openModal() {
     showModal.value = true;
 }
 
+function closeModal() {
+    showModal.value = false;
+}
+
 async function generateReport() {
     isGenerating.value = true;
     jobMessage.value = 'Asking the server to start the report job...';
@@ -141,7 +145,18 @@ async function generateReport() {
 
 async function emailReport() {
     isSending.value = true
-    const response = await fetch(api + '')
+    let payload = {
+        month: selectedMonth.value,
+        year: selectedYear.value
+    }
+    const response = await fetch(api + '/admin/jobs/monthly-report/send_mail', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(payload)
+    })
+    isSending.value = false
+    closeModal()
 }
 
 function formatDateTime(value) {

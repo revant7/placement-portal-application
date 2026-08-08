@@ -3,6 +3,7 @@ import os
 import traceback
 from datetime import datetime
 
+from celery import Celery, Task
 from celery.result import AsyncResult
 from celery.schedules import crontab
 from config import Config
@@ -10,9 +11,9 @@ from flask import Flask, jsonify, request, send_from_directory, session
 from flask_admin import Admin
 from flask_admin.contrib.sqla import ModelView
 from flask_cors import CORS
-from flask_migrate import Migrate
-from helpers import create_celery_app
+from flask_migrate import Migrate, migrate, upgrade
 from models import (
+    AdminReport,
     Application,
     CompanyProfile,
     PlacementDrive,
@@ -20,7 +21,7 @@ from models import (
     User,
     db,
 )
-from tasks import create_monthly_report, send_daily_reminders
+from tasks import create_monthly_report, send_daily_reminders, send_monthly_report
 from utils import (
     drive_eligibility,
     isoformat_or_none,
@@ -32,8 +33,25 @@ from utils import (
 )
 
 
+def create_celery_app(flask_app):
+    class FlaskTask(Task):
+        def __call__(self, *args: list, **kwargs: dict) -> object:
+            with flask_app.app_context():
+                return self.run(*args, **kwargs)
+
+    celery_app = Celery(flask_app.name, task_cls=FlaskTask)
+    celery_app.config_from_object(flask_app.config["CELERY"])
+    celery_app.set_default()
+    flask_app.extensions["celery"] = celery_app
+    return celery_app
+    
 def create_app():
     app = Flask(__name__)
+    app.config.from_mapping(
+    CELERY={
+        "broker_url": "redis://localhost:6379/0",
+        "result_backend": "redis://localhost:6379/0",
+    })
     app.config.from_object(Config)
     app.config.setdefault("UPLOAD_FOLDER", os.path.abspath("uploads"))
 
@@ -65,18 +83,19 @@ def create_app():
     admin.add_view(ModelView(CompanyProfile, db))
     admin.add_view(ModelView(PlacementDrive, db))
     admin.add_view(ModelView(Application, db))
+    admin.add_view(ModelView(AdminReport, db))
 
-    # with app.app_context():
-    #     try:
-    #         db.create_all()
-    #     except Exception as e:
-    #         print(f"Error creating database tables: {e}")
+    with app.app_context():
+        migrate(message="Automated migration script")
+        upgrade()
 
     return app, celery_app
 
 app, celery_app = create_app()
+with app.app_context():
+    db.engine.dispose()
 
-
+import tasks
 
 @app.route("/login", methods=["POST"])
 def login():
@@ -557,13 +576,50 @@ def admin_daily_reminders():
     return {"type":"success", "message":"Daily reminder job started.", "taskId": task.id}, 200
 
 
-@app.route("/admin/jobs/monthly-report", methods=["POST"])
+@app.route("/admin/jobs/monthly-report", methods=["GET","POST"])
 def admin_monthly_report_job():
     if "user_id" not in session or session.get("role") != "admin":
         return {"type":"error", "message":"Unauthorized access."}, 401
-    task = create_monthly_report.delay()
-    return {"type":"success", "message":"Monthly report job started.", "taskId": task.id}, 200
+    if request.method == "GET":
+        reports = AdminReport.query.all()
+        reports_data = []
+        for report in reports:
+            reports_data.append({
+                "id": report.id,
+                "month": report.month,
+                "year": report.year,
+                "generatedAt": report.generated_at,
+                "status": report.status,
+                "summary": report.summary
+            })
+        return {"type":"success", "message":"All reports fetched.", "reports": reports_data}, 200
+    
+    if request.method == "POST":
+        data = request.get_json()
+        month = data.get("month")
+        year = data.get("year")
+        if not month or not year:
+            return {"type":"error", "message":"Month and year are required."}, 400
+        task = create_monthly_report.delay(month=month, year=year)
+        return {"type":"success", "message":"Monthly report job started.", "taskId": task.id}, 200
 
+
+@app.route("/admin/jobs/monthly-report/<int:id>", methods=["GET"])
+def admin_monthly_report_detail(id):
+    if "user_id" not in session or session.get("role") != "admin":
+        return {"type":"error", "message":"Unauthorized access."}, 401
+
+    report = db.session.get(AdminReport, id)
+    report_data = {
+            "id": report.id,
+            "month": report.month,
+            "year": report.year,
+            "generatedAt": report.generated_at,
+            "status": report.status,
+            "summary": report.summary
+        }
+    return {"type":"success", "message":"All reports fetched.", "reports": report_data}, 200
+    
 
 @app.route("/admin/jobs/<job_id>", methods=["GET"])
 def admin_job_status(job_id):
@@ -580,15 +636,6 @@ def admin_job_status(job_id):
         }
     }, 200
 
-
-@app.route("/admin/reports/monthly", methods=["GET"])
-def admin_monthly_report():
-    if "user_id" not in session or session.get("role") != "admin":
-        return {"type":"error", "message":"Unauthorized access."}, 401
-    report = create_monthly_report()
-    if request.args.get("format") == "html":
-        return report.get("html", ""), 200, {"Content-Type": "text/html; charset=utf-8"}
-    return {"type": "success", "report": report}, 200
 
 
 @app.route("/company/review-drive/<int:drive_id>/resume/<int:application_id>", methods=["GET"])

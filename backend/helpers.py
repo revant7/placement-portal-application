@@ -1,52 +1,154 @@
+import calendar
 from datetime import datetime, timedelta, timezone
 
-from celery import Celery
 from mailer import send_email
 from models import (
+    AdminReport,
     Application,
     CompanyProfile,
     PlacementDrive,
     StudentProfile,
     User,
+    db,
 )
 from utils import isoformat_or_none
 
 
-def create_celery_app(flask_app):
-    celery = Celery(flask_app.import_name,
-                    broker="redis://localhost:6379/0",
-                    backend="db+sqlite:///site.db"
-                )
-    celery.set_default()
-
-    class ContextTask(celery.Task):
-        def __call__(self, *args, **kwargs):
-            with flask_app.app_context():
-                return self.run(*args, **kwargs)
-
-    celery.Task = ContextTask
-    return celery
-
-def create_monthly_report():
+def cmr(month, year):
+    months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+    if type(month) == str:
+        month = months.index(month) + 1
+    year = int(year)
+    start_date = datetime(year, month, 1, 0, 0, 0)
+    _, last_day = calendar.monthrange(year, month)
+    end_date = datetime(year, month, last_day, 23, 59, 59)
+    admin_report = AdminReport(month=month, year=year, status='Pending')
+    db.session.add(admin_report)
+    db.session.commit()
+    report_id = admin_report.id
     total_drives = PlacementDrive.query.count()
     total_applications = Application.query.count()
-    selected_applications = Application.query.filter(Application.status.in_(["Selected", "Offered"])).count()
-    shortlisted_applications = Application.query.filter_by(status="Shortlisted").count()
-    active_companies = CompanyProfile.query.filter_by(approval_status="Approved").count()
+    drives_this_month = PlacementDrive.query.filter(PlacementDrive.created_at >= start_date, PlacementDrive.created_at <= end_date).all()
+    applications_this_month = Application.query.filter(Application.application_date >= start_date, Application.application_date <= end_date).all()
+    selected_applications_this_month = Application.query.filter(Application.application_date >= start_date, Application.application_date <= end_date, Application.status.in_(["Selected", "Offered"])).all()
+    shortlisted_applications_this_month = Application.query.filter(Application.application_date >= start_date, Application.application_date <= end_date, Application.status=="Shortlisted").all()
+    active_companies = CompanyProfile.query.filter(CompanyProfile.approval_status=="Approved").count()
+    active_students = StudentProfile.query.join(User, StudentProfile.user_id==User.id).filter(User.is_active==True).count()
+    students_joined = StudentProfile.query.join(User, StudentProfile.user_id==User.id).filter(User.created_at >= start_date, User.created_at <= end_date).all()
+    companies_joined = CompanyProfile.query.join(User, CompanyProfile.user_id==User.id).filter(User.created_at >= start_date, User.created_at <= end_date).all()
+    summary = {
+        "summary_metrics": {
+            "total_drives": total_drives,
+            "drives_this_month": len(drives_this_month),
+            "total_applications": total_applications,
+            "applications_this_month": len(applications_this_month),
+            "total_selected_or_offered": len(selected_applications_this_month),
+            "total_shortlisted": len(shortlisted_applications_this_month),
+            "new_students_count": len(students_joined),
+            "new_companies_count": len(companies_joined),
+            "total_active_students": active_students, 
+            "total_active_companies": active_companies, 
+        },
+        "all_applications": [
+            {
+                "id": app.id,
+                "status": app.status,
+                "application_date": app.application_date.isoformat() if app.application_date else None,
+                "student_name": f"{app.student.first_name} {app.student.last_name or ''}".strip(),
+                "job_title": app.drive.job_title,
+                "company_name": app.drive.company.company_name
+            } for app in applications_this_month
+        ],
+        "selected_or_offered_applications": [
+            {
+                "id": app.id,
+                "status": app.status,
+                "application_date": app.application_date.isoformat() if app.application_date else None,
+                "student_id": app.student_id,
+                "student_name": f"{app.student.first_name} {app.student.last_name or ''}".strip(),
+                "job_title": app.drive.job_title,
+                "company_name": app.drive.company.company_name,
+                "ctc": app.drive.ctc
+            } for app in selected_applications_this_month
+        ],
+        "shortlisted_applications": [
+            {
+                "id": app.id,
+                "status": app.status,
+                "application_date": app.application_date.isoformat() if app.application_date else None,
+                "student_name": f"{app.student.first_name} {app.student.last_name or ''}".strip(),
+                "job_title": app.drive.job_title,
+                "company_name": app.drive.company.company_name,
+                "interview_at": app.interview_at.isoformat() if app.interview_at else None
+            } for app in shortlisted_applications_this_month
+        ],
+        "placement_drives": [
+            {
+                "id": drive.id,
+                "job_title": drive.job_title,
+                "company_name": drive.company.company_name,
+                "job_type": drive.job_type,
+                "ctc": drive.ctc
+            } for drive in drives_this_month
+        ],
+        "new_students": [
+            {
+                "id": student.id,
+                "first_name": student.first_name,
+                "last_name": student.last_name,
+                "course": student.course,
+                "branch": student.branch
+            } for student in students_joined
+        ],
+        "new_companies": [
+            {
+                "id": comp.id,
+                "company_name": comp.company_name,
+                "hr_name": comp.hr_name
+            } for comp in companies_joined
+        ]
+    }
+
+    html = f"""
+    <html>
+        <head><title>Monthly Activity Report</title></head>
+        <body style="font-family: Arial, sans-serif; padding: 24px; color: #1f2937;">
+            <h2>Placement Portal Monthly Activity Report</h2>
+            <p>Generated on {datetime.now(timezone.utc).strftime('%d %b %Y, %H:%M UTC')}</p>
+            
+            <table border="1" cellpadding="10" cellspacing="0" style="border-collapse: collapse; width: 100%; max-width: 640px;">
+                <tr style="background-color: #f3f4f6;"><th align="left">Metric</th><th align="left">Count</th></tr>
+                <tr><td>Total Platform Drives</td><td>{total_drives}</td></tr>
+                <tr><td>Drives This Month</td><td>{len(drives_this_month)}</td></tr>
+                <tr><td>Total Platform Applications</td><td>{total_applications}</td></tr>
+                <tr><td>Applications This Month</td><td>{len(applications_this_month)}</td></tr>
+                <tr><td>Shortlisted This Month</td><td>{len(shortlisted_applications_this_month)}</td></tr>
+                <tr><td>Selected/Offered This Month</td><td>{len(selected_applications_this_month)}</td></tr>
+                <tr><td>New Students Joined</td><td>{len(students_joined)}</td></tr>
+                <tr><td>New Companies Joined</td><td>{len(companies_joined)}</td></tr>
+                <tr><td>Total Active Students</td><td>{active_students}</td></tr>
+                <tr><td>Total Approved Companies</td><td>{active_companies}</td></tr>
+            </table>
+        </body>
+    </html>
+    """
+    summary["html"] = html
+    report_to_update = db.session.get(AdminReport, report_id)
+    report_to_update.summary = summary
+    report_to_update.status = 'Completed'
+    report_to_update.generated_at = datetime.utcnow()
+    db.session.commit()
+    db.session.remove()
 
     return {
         "generatedAt": isoformat_or_none(datetime.now(timezone.utc)),
-        "summary": {
-            "drives": total_drives,
-            "companies": active_companies,
-            "applications": total_applications,
-            "shortlisted": shortlisted_applications,
-            "selected": selected_applications,
-        },
+        "summary": summary,
+        "html": html,
+        "report_id": report_id,
     }
 
-def create_monthly_report_email():
-    report = create_monthly_report()
+def create_monthly_report_email(month, year):
+    report = cmr(month, year)
     html = report["html"]
     summary = report["summary"]
     text_body = (
@@ -64,8 +166,12 @@ def create_monthly_report_email():
         "summary": summary,
     }
 
-def send_monthly_report():
-    payload = create_monthly_report_email()
+def send_monthly_report(month=None, year=None):
+    if month == None:
+        month = datetime.now().month
+    if year == None:
+        year = datetime.now().year
+    payload = create_monthly_report_email(month, year)
     admins = User.query.filter_by(role="admin").all()
     admin_emails = [user.email for user in admins if user.email]
     success, message = send_email(payload["subject"], payload["html"], admin_emails, payload.get("text"))

@@ -89,3 +89,13 @@ class Application(db.Model):
     __table_args__ = (
         db.UniqueConstraint('student_id', 'drive_id', name='unique_student_drive_application'),
     )
+
+class AdminReport(db.Model):
+    __tablename__ = 'reports'
+
+    id = db.Column(db.Integer, primary_key=True)
+    month = db.Column(db.Integer, db.CheckConstraint("month >= 1 AND month <= 12"), nullable=False)
+    year = db.Column(db.Integer, db.CheckConstraint("year >= 2000 AND year <= 2100"), nullable=False)
+    generated_at = db.Column(db.DateTime, default=datetime.utcnow)
+    status = db.Column(db.String(50), default='Pending')
+    summary = db.Column(db.JSON, default=dict)

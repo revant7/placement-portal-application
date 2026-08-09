@@ -69,9 +69,10 @@ def create_app():
         origins=["http://localhost:5173"]
     )
     
-    Migrate(app, db)
-
+    # Migrate(app, db)
     celery_app = create_celery_app(app)
+    celery_app.conf.enable_utc = False
+    celery_app.conf.timezone = 'Asia/Kolkata'
     celery_app.conf.beat_schedule = {
         "daily-placement-reminders": {
             "task": "send_daily_reminders",
@@ -92,8 +93,9 @@ def create_app():
     admin.add_view(ModelView(AdminReport, db))
 
     with app.app_context():
-        migrate(message="Automated migration script")
-        upgrade()
+        # migrate(message="Automated migration script")
+        # upgrade()
+        db.create_all()
 
     return app, celery_app
 

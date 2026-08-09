@@ -149,7 +149,7 @@ async function loadDrives() {
     console.log(drives.value)
 }
 const activeDrivesCount = computed(() => {
-    return drives.value.filter(drive => drive.status === 'Active').length
+    return drives.value.filter(drive => drive.status === 'Approved').length
 })
 
 const totalApplications = computed(() => {

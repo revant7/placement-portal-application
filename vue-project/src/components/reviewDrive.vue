@@ -78,8 +78,9 @@
                         <option value="Selected">Selected</option>
                         <option value="Rejected">Rejected</option>
                     </select>
-                    <button class="btn btn-sm btn-outline-dark" type="button" v-on:click="exportApplications">Export
-                        CSV</button>
+                    <button class="btn btn-sm btn-outline-dark" type="button" v-on:click="requestExport" :disabled="isExporting">
+                        {{ isExporting ? 'Exporting...' : 'Export CSV' }}
+                    </button>
                 </div>
             </div>
 
@@ -207,6 +208,7 @@ const messageType = ref("success")
 const errorMessage = ref("")
 const selectedApplication = ref(null)
 const interviewForm = ref({ interviewAt: "", interviewNotes: "" })
+const isExporting = ref(false);
 
 const filteredApplications = computed(() => {
     return applications.value.filter((application) => {
@@ -336,28 +338,22 @@ function closeAction() {
     studentProfileData.value = {};
 }
 
-function exportApplications() {
-    const rows = [["Name", "Email", "Branch", "Batch", "CGPA", "Status", "Applied On"]]
-    filteredApplications.value.forEach((application) => {
-        rows.push([
-            `${application.student.firstName} ${application.student.lastName}`,
-            application.student.email,
-            application.student.branch,
-            application.student.year,
-            application.student.cgpa,
-            application.status,
-            formatDate(application.appliedAt)
-        ])
-    })
-    const csv = rows.map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(",")).join("\n")
-    const blob = new Blob([csv], { type: "text/csv" })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement("a")
-    link.href = url
-    link.download = "drive_applications.csv"
-    link.click()
-    URL.revokeObjectURL(url)
+async function requestExport() {
+    isExporting.value = true;
+    try {
+        let response = await fetch(api + '/api/company/drives/' + driveId.value + '/export', {
+            method: 'POST',
+            credentials: 'include'
+        });
+        let data = await response.json();
+        
+        alert(data.message); 
+    } catch (error) {
+        alert("Failed to start export.");
+    }
+    isExporting.value = false;
 }
+
 
 function initials(student) {
     const firstInitial = student.firstName ? student.firstName.charAt(0) : ""

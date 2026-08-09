@@ -1,4 +1,7 @@
 import calendar
+import csv
+import os
+import uuid
 from datetime import datetime, timedelta, timezone
 
 from flask import current_app
@@ -264,4 +267,91 @@ def send_daily_reminders():
         "recipientCount": len(email_message.get("student_emails", [])),
     }
 
+
+def export_csv(id, email, header, data):
+    unique_id = uuid.uuid4().hex[:8]
+    filename = f"applications_{id}_{unique_id}.csv"
+    base_dir = os.path.abspath(os.path.dirname(__file__))
+    filepath = os.path.join(base_dir, "static", "exports", filename)
+    with open(filepath, mode='w', newline='', encoding='utf-8') as file:
+        writer = csv.writer(file)
+        writer.writerow(header)
+        for i in data:
+            writer.writerow(i)
+
+    download_link = f"http://localhost:5000/static/exports/{filename}"
+    html_body = f"""
+        <h3>Your Export is Ready!</h3>
+        <p>Your application history has been successfully exported to a CSV file.</p>
+        <p><a href="{download_link}" style="padding: 10px 15px; background-color: #0d6efd; color: white; text-decoration: none; border-radius: 5px;">Download CSV File</a></p>
+    """
+    
+    send_email(
+        subject="Your Application Export is Ready",
+        html_body=html_body,
+        recipients=[email],
+        flask_app=current_app
+    )
+    
+    return f"Export completed for student {id}"
+
+
+def export_student_applications(id, email):
+    applications_data = []
+    header = ["ID", "Company Name", "Drive Title", "Application Status", "Date Applied"]
+    student = db.session.query(StudentProfile).filter_by(user_id=id).first()
+    real_student_id = student.id
+    applications = db.session.query(Application).filter_by(student_id=real_student_id).all()
+    try:
+        for app in applications:
+            drive = db.session.get(PlacementDrive, app.drive_id)
+            company = db.session.get(CompanyProfile, drive.company_id) if drive else None
+            company_name = company.company_name if company else "N/A"
+            drive_title = drive.job_title if drive else "N/A"
+            date_applied = app.application_date.strftime("%Y-%m-%d") if app.application_date else "N/A"
+            applications_data.append([
+                app.student_id,
+                company_name,
+                drive_title,
+                app.status,
+                date_applied
+            ])
+    except Exception as e:
+        print(e)
+    res = export_csv(id, email, header, applications_data)
+    return res
+    
+
+def export_drive_applications(id, company_email):
+    drive_data = []
+    header = ["Student ID", "Name", "Email", "Branch", "Batch", "CGPA", "Resume Link", "Application Status", "Date Applied"]
+    drive = db.session.get(PlacementDrive, 5)
+    all_applications = drive.applications
+    try:
+        for app in all_applications:
+            student = StudentProfile.query.filter_by(id=app.student_id).first()
+            student_id = student.id
+            name = student.first_name + ' ' + student.last_name
+            email = student.user.email
+            branch = student.branch
+            batch = student.graduation_year
+            cgpa = student.cgpa
+            resume = student.resume_file_path
+            status = app.status
+            date_applied = app.application_date.strftime("%Y-%m-%d") if app.application_date else "N/A"
+            drive_data.append([
+                student_id,
+                name,
+                email,
+                branch, 
+                batch,
+                cgpa,
+                resume,
+                status,
+                date_applied
+            ])
+    except Exception as e:
+        print(e)
+    res = export_csv(id, company_email, header, drive_data)
+    return res
 

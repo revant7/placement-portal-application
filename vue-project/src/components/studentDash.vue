@@ -61,9 +61,21 @@
         <div v-else class="row g-4">
             <div class="col-lg-8">
                 <div class="card shadow-sm border-0 mb-4 h-100">
-                    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <div
+                        class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
                         <h5 class="mb-0 fw-bold">My Applications</h5>
                         <span class="badge bg-light text-dark border">{{ applications.length }} total</span>
+                    </div>
+                    <div class="card shadow-sm border-0 mb-4">
+                        <div class="card-body d-flex justify-content-between align-items-center">
+                            <div>
+                                <h5 class="fw-bold mb-1">Export Data</h5>
+                                <p class="text-muted small mb-0">Download a CSV of all your applications.</p>
+                            </div>
+                            <button class="btn btn-outline-primary" @click="requestExport" :disabled="isExporting">
+                                {{ isExporting ? 'Processing...' : 'Export to CSV' }}
+                            </button>
+                        </div>
                     </div>
                     <div class="card-body p-0">
                         <div v-if="applications.length === 0" class="p-4 text-muted">
@@ -92,7 +104,8 @@
                                             </span>
                                         </td>
                                         <td class="text-end pe-4">
-                                            <button class="btn btn-sm btn-outline-danger" type="button" @click="withdrawApplication(application.id)">
+                                            <button class="btn btn-sm btn-outline-danger" type="button"
+                                                @click="withdrawApplication(application.id)">
                                                 Withdraw
                                             </button>
                                         </td>
@@ -110,8 +123,10 @@
                         <div class="d-flex flex-column gap-2">
                             <h5 class="mb-0 fw-bold">Available Drives</h5>
                             <div class="input-group input-group-sm">
-                                <input type="text" class="form-control" placeholder="Search title, company, location..." v-model="searchQuery">
-                                <button class="btn btn-outline-secondary" type="button" @click="searchQuery = ''">Clear</button>
+                                <input type="text" class="form-control" placeholder="Search title, company, location..."
+                                    v-model="searchQuery">
+                                <button class="btn btn-outline-secondary" type="button"
+                                    @click="searchQuery = ''">Clear</button>
                             </div>
                         </div>
                     </div>
@@ -141,12 +156,15 @@
                                     <span>Deadline: {{ formatDate(drive.applicationDeadline) }}</span>
                                 </div>
 
-                                <div v-if="!drive.isEligible && drive.eligibilityReasons.length" class="small text-danger mb-2">
+                                <div v-if="!drive.isEligible && drive.eligibilityReasons.length"
+                                    class="small text-danger mb-2">
                                     {{ drive.eligibilityReasons.join(', ') }}
                                 </div>
 
-                                <button class="btn btn-sm w-100" :class="drive.canApply ? 'btn-primary' : 'btn-outline-secondary'"
-                                    type="button" :disabled="!drive.canApply || applyingDriveId === drive.id" @click="applyToDrive(drive.id)">
+                                <button class="btn btn-sm w-100"
+                                    :class="drive.canApply ? 'btn-primary' : 'btn-outline-secondary'" type="button"
+                                    :disabled="!drive.canApply || applyingDriveId === drive.id"
+                                    @click="applyToDrive(drive.id)">
                                     {{ applyButtonText(drive) }}
                                 </button>
                             </div>
@@ -171,6 +189,7 @@ const errorMessage = ref('');
 const message = ref('');
 const messageType = ref('success');
 const searchQuery = ref('');
+const isExporting = ref(false);
 
 const studentName = computed(() => {
     if (!student.value) {
@@ -198,6 +217,22 @@ const filteredDrives = computed(() => {
             .some((value) => String(value || '').toLowerCase().includes(term));
     });
 });
+
+async function requestExport() {
+    isExporting.value = true;
+    try {
+        let response = await fetch(api + '/api/student/export-applications', {
+            method: 'POST',
+            credentials: 'include'
+        });
+        let data = await response.json();
+        
+        alert(data.message); 
+    } catch (error) {
+        alert("Failed to start export.");
+    }
+    isExporting.value = false;
+}
 
 const selectedCount = computed(() => {
     return applications.value.filter(application => ['Selected', 'Offered', 'Offer'].includes(application.status)).length;

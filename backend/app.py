@@ -21,7 +21,13 @@ from models import (
     User,
     db,
 )
-from tasks import create_monthly_report, send_daily_reminders, send_monthly_report
+from tasks import (
+    create_monthly_report,
+    send_daily_reminders,
+    send_drive_applications,
+    send_monthly_report,
+    send_student_applications,
+)
 from utils import (
     drive_eligibility,
     isoformat_or_none,
@@ -629,6 +635,41 @@ def admin_monthly_report_send_mail():
     year = data.get("year")
     task = send_monthly_report.delay(month=month, year=year)
     return {"type":"success", "message":"Monthly report email job started.", "taskId": task.id}, 200
+
+
+@app.route("/api/student/export-applications", methods=["POST"])
+def trigger_export_applications():
+    if "user_id" not in session or session.get("role") != "student":
+        return {"type":"error", "message":"Unauthorized access."}, 401
+    student_id = session.get("user_id")
+    student = StudentProfile.query.filter_by(user_id=student_id).first()
+    student_email = student.user.email
+    if not student_id or not student_email:
+        return {"type": "error", "message": "Unauthorized"}, 401
+
+    send_student_applications.delay(student_id, student_email)
+    
+    return {
+        "type": "success", 
+        "message": "Export started! You will receive an email with your file shortly."
+    }, 200
+
+@app.route("/api/company/drives/<int:drive_id>/export", methods=["POST"])
+def trigger_drive_export(drive_id):
+    if "user_id" not in session or session.get("role") != "company":
+        return {"type":"error", "message":"Unauthorized access."}, 401
+    user_id = session.get("user_id")
+    company = CompanyProfile.query.filter_by(user_id=user_id).first()
+    company_email = company.user.email
+    if not user_id or not company_email:
+        return {"type": "error", "message": "Unauthorized. Please log in."}, 401
+        
+    send_drive_applications.delay(drive_id, company_email)
+    
+    return {
+        "type": "success", 
+        "message": "Export started! We will email you the CSV file shortly."
+    }, 200
 
 @app.route("/admin/jobs/<job_id>", methods=["GET"])
 def admin_job_status(job_id):

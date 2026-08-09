@@ -341,7 +341,9 @@ def student_dashboard():
                 "companyName": drive.company.company_name,
                 "jobTitle": drive.job_title,
                 "status": application.status,
-                "appliedAt": isoformat_or_none(application.application_date)
+                "appliedAt": isoformat_or_none(application.application_date),
+                "interviewAt": isoformat_or_none(application.interview_at),
+                "interviewNotes": application.interview_notes,
             }
             applications_data.append(application_data)
         

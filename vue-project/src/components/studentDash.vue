@@ -61,8 +61,40 @@
         <div v-else class="row g-4">
             <div class="col-lg-8">
                 <div class="card shadow-sm border-0 mb-4 h-100">
+
+                    <div v-if="upcomingInterviews.length > 0" class="card shadow-sm border-0 mb-4">
+                        <div class="card-header bg-white border-bottom py-3 d-flex align-items-center">
+                            <div style="width: 12px; height: 12px; border-radius: 50%;" class="bg-primary me-2"></div>
+                            <h5 class="mb-0 fw-bold text-primary">Scheduled Interviews</h5>
+                        </div>
+
+                        <div class="card-body">
+                            <div class="row g-3">
+
+                                <div class="col-md-6 col-lg-4" v-for="interview in upcomingInterviews"
+                                    :key="'int-' + interview.id">
+                                    <div class="p-3 border rounded bg-light h-100 border-left-primary">
+                                        <h6 class="fw-bold mb-1">{{ interview.jobTitle }}</h6>
+                                        <div class="text-muted small mb-3">{{ interview.companyName }}</div>
+
+                                        <div class="mb-2">
+                                            <span class="badge bg-primary px-3 py-2">
+                                                📅 {{ formatInterviewDate(interview.interviewAt) }}
+                                            </span>
+                                        </div>
+
+                                        <p v-if="interview.interviewNotes"
+                                            class="small mb-0 mt-3 text-secondary border-top pt-2">
+                                            <strong>HR Notes:</strong> {{ interview.interviewNotes }}
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div
-                        class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                        class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center mt-4">
                         <h5 class="mb-0 fw-bold">My Applications</h5>
                         <span class="badge bg-light text-dark border">{{ applications.length }} total</span>
                     </div>
@@ -77,7 +109,7 @@
                             </button>
                         </div>
                     </div>
-                    <div class="card-body p-0">
+                    <div class="card-body p-0" style="max-height: 700px; overflow-y: auto;">
                         <div v-if="applications.length === 0" class="p-4 text-muted">
                             No applications submitted yet.
                         </div>
@@ -130,7 +162,7 @@
                             </div>
                         </div>
                     </div>
-                    <div class="card-body p-0">
+                    <div class="card-body p-0" style="max-height: 700px; overflow-y: auto;">
                         <div v-if="filteredDrives.length === 0" class="p-4 text-muted">
                             No placement drives are available.
                         </div>
@@ -217,6 +249,20 @@ const filteredDrives = computed(() => {
             .some((value) => String(value || '').toLowerCase().includes(term));
     });
 });
+function formatInterviewDate(dateString) {
+    if (!dateString) return '';
+    return String(dateString).replace('T', ' ').slice(0, 16);
+}
+const upcomingInterviews = computed(() => {
+    let interviews = [];
+    for (let app of applications.value) {
+        if (app.interviewAt) {
+            interviews.push(app);
+        }
+    }
+    
+    return interviews;
+});
 
 async function requestExport() {
     isExporting.value = true;
@@ -226,8 +272,8 @@ async function requestExport() {
             credentials: 'include'
         });
         let data = await response.json();
-        
-        alert(data.message); 
+
+        alert(data.message);
     } catch (error) {
         alert("Failed to start export.");
     }
